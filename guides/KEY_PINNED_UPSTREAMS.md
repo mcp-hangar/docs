@@ -1,4 +1,4 @@
-<!-- verified-against: 2.39.0 -->
+<!-- verified-against: 2.41.0 -->
 
 # Key-Pinned Upstreams
 
@@ -124,6 +124,8 @@ Every replica applies a changed list. It replaces its copy of the server with a 
 
 A key-pinned server's upstream identity is `peer-key:<key_ref>`, not `remote:https://host:port`. Digest pins bound to it survive an endpoint change and a rotation within the lineage. Giving an existing server a peer identity, or changing its `key_ref`, changes its identity, so record its pins again with `mcp-hangar pin --write`.
 
+From 2.41.0 a tool access policy set over REST is stamped with the same identity. On a server the configuration file declares, giving it a peer identity or changing its `key_ref` stops a policy stored for it before from applying: the file's policy applies, and the log names the id with `tap_stored_policy_skipped_for_another_server`. Set the policy again over REST. A rotation within the lineage keeps it.
+
 ## Stateless upstreams
 
 From 2.39.0 Hangar starts a remote server with a `server/discover` probe, and speaks the 2026-07-28 stateless lifecycle to an upstream that names it: no `initialize`, no `Mcp-Session-Id` (see [the upgrade guide](../upgrade.md#upgrade-to-2390)). The key check does not depend on the lifecycle. It runs in the TLS handshake of every connection the transport opens, so against a stateless upstream it runs on the connection that carries `server/discover`, before the probe's first byte. Of the probe's transport failures only a timeout is read as a legacy upstream, so a mismatch on that connection refuses the cold start with `upstream_peer_key_mismatch`, as on an `initialize`, and the start does not fall back to the handshake.
@@ -134,6 +136,8 @@ Two things differ:
 - **`upstream_protocol: legacy`**, which keeps the `initialize` handshake and the `GET` stream, is read from the configuration file only. The REST API and the operator do not carry it, so a key-pinned server registered over them runs `auto`.
 
 From 2.38.0 Hangar also sends the arguments a tool annotates with `x-mcp-header` as `Mcp-Param-*` request headers. They travel inside the verified connection like the body.
+
+From 2.40.0, when an upstream that runs the `initialize` handshake closes a call's SSE response before answering, Hangar resumes the call on a `GET` that names `Last-Event-ID` (SEP-1699). That `GET` comes from the same connection pool, so its key is checked like any other, and a mismatch there fails the call with `upstream_peer_key_mismatch`. A stateless upstream is not resumed.
 
 ## Observing it
 

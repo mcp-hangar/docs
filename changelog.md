@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.2.86](https://github.com/mcp-hangar/docs/compare/v1.2.85...v1.2.86) (2026-12-07)
+
+
+### Changed
+
+* **reference:** regenerate the conformance pass table from core's run on main ([#692](https://github.com/mcp-hangar/docs/issues/692)) ([dc25e5b](https://github.com/mcp-hangar/docs/commit/dc25e5b4730b334c51503c570cbefb5ff342140e))
+
 ## [1.2.85](https://github.com/mcp-hangar/docs/compare/v1.2.84...v1.2.85) (2026-12-03)
 
 

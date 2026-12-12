@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.2.88](https://github.com/mcp-hangar/docs/compare/v1.2.87...v1.2.88) (2026-12-12)
+
+
+### Changed
+
+* **architecture:** adr-032 -- configuration is one typed model, and 3.0.0 refuses what it cannot read ([#702](https://github.com/mcp-hangar/docs/issues/702)) ([12b1e9a](https://github.com/mcp-hangar/docs/commit/12b1e9ab6691acada1f7823073d6375cb8ea4dc7))
+* **repo:** use one MCP gateway tagline across docs index and overview ([09f189c](https://github.com/mcp-hangar/docs/commit/09f189ca92971168505b458b5cc45a1e19ba6e99))
+
 ## [1.2.87](https://github.com/mcp-hangar/docs/compare/v1.2.86...v1.2.87) (2026-12-12)
 
 

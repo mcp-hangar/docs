@@ -339,12 +339,12 @@ establish, all of the same form -- the absence of a record:
   with its `Mcp-Param-*` headers (`ParamHeaderRefusedError`, a mirrored header
   that would replace one the client already sends among them) is not either:
   its record is a `batch_call_failed` line at debug with the `reason`, and
-  it publishes no `ToolCallRefused` and no `ToolInvocationFailed`. Since
-  2.41.0 a front-door retry that carries `inputResponses` to a server an L7
-  policy governs is refused before the executor too: its record is the
-  `front_door_tool_call` line with `outcome=denied` and
-  `reason=input_responses_uninspected`, with no `EgressPolicyEnforced`, and
-  the refusal carries no `Refused by MCP Hangar` line. A retry whose
+  it publishes no `ToolCallRefused` and no `ToolInvocationFailed`. In
+  2.41.0 a front-door retry that carried `inputResponses` to a server an L7
+  policy governs was refused before the executor too, with
+  `reason=input_responses_uninspected` and no `EgressPolicyEnforced`. Since
+  2.42.0 the L7 rules read the answers, so such a retry is refused only by an
+  ordinary L7 deny at dispatch, which has this event. A retry whose
   `requestState` is not the caller's is answered `-32602` with only that line
   (`outcome=rejected`), and one the SDK's sealing check refuses never reaches
   the handler that writes it.

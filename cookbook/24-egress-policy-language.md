@@ -138,6 +138,10 @@ Globs are **case-sensitive** for determinism (`get_*` does not match `GET_user`)
 A tool call is rejected -- **even when the tool name is allowed** -- if its
 arguments contain a configured secret pattern or exceed `maxPayloadBytes`. Deny
 always wins. Arguments that cannot be serialized for inspection also fail closed.
+A SEP-2322 retry's `inputResponses` (the answers a caller sends back after an
+`InputRequiredResult`) are scanned for the same patterns, and count with the
+arguments against `maxPayloadBytes`. `Mcp-Param-*` header selectors do not read
+them: SEP-2243 mirrors only arguments into headers.
 
 `secretPatterns` names deterministic value-regex groups (no ML, no heuristics),
 shared with Hangar's output redactor -- what the redactor masks on the way out is
@@ -248,7 +252,7 @@ the L7 rules from the core.
 | `spec.upstreams[].match.host` | string | — | FQDN (needs Cilium) or literal IP/CIDR (any CNI) |
 | `spec.upstreams[].tools.allow/deny/requireApproval` | list of globs | — | Precedence: **deny > requireApproval (held for approval) > allow > defaultAction** |
 | `spec.upstreams[].arguments.deny.secretPatterns` | list | — | Named secret-pattern groups to reject |
-| `spec.upstreams[].arguments.deny.maxPayloadBytes` | integer | — | Reject argument payloads larger than this |
+| `spec.upstreams[].arguments.deny.maxPayloadBytes` | integer | — | Reject argument payloads larger than this; a retry's `inputResponses` count with the arguments |
 | `spec.networkBackstop.generate` | bool | `true` | Emit the L3/L4 backstop. `false` drops only the backstop; the L7 rules are still delivered (operator 0.17.5) |
 | `spec.networkBackstop.flavor` | `Auto` \| `Cilium` \| `Vanilla` | `Auto` | Backstop implementation |
 

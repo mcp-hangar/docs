@@ -56,8 +56,8 @@ rejected before digest computation.
 
 | Type | Location | Purpose |
 | ------ | ---------- | --------- |
-| `IMutator` | `domain/contracts/mutator.py` | Protocol: `priority_hint`, `applies_to`, `mutate()` |
-| `MutationContext` | `domain/contracts/mutator.py` | Input: method, direction, payload, correlation_id |
+| `IMutator` | `domain/contracts/mutator.py` | Protocol: `priority_hint`, `applies_to`, `mutate()`. Optional `inspects_input_responses`: `True` also hands it a SEP-2322 retry's `inputResponses`, which then go upstream as it returns them |
+| `MutationContext` | `domain/contracts/mutator.py` | Input: method, direction, payload, correlation_id, and `part`: `arguments`, or `inputResponses` for a retry's answers |
 | `MutationResult` | `domain/contracts/mutator.py` | Output: payload, changed flag, audit_only flag |
 | `MutatorPipeline` | `application/services/mutator_pipeline.py` | Sorts by `(priority_hint, registration_index)`, executes sequentially |
 | `ResponseTruncator` | `application/mutators/response_truncator.py` | Truncates oversized `tools/call` responses, emits `ResponseTruncated`. No configuration registers it: the truncation a `truncation:` section turns on is the batch budget in `infrastructure/truncation/`, not this mutator |
@@ -66,10 +66,10 @@ rejected before digest computation.
 
 | Type | Location | Purpose |
 | ------ | ---------- | --------- |
-| `IValidator` | `domain/contracts/validator.py` | Protocol: `priority_hint`, `applies_to`, `fail_open`, `validate()` |
+| `IValidator` | `domain/contracts/validator.py` | Protocol: `priority_hint`, `applies_to`, `fail_open`, `validate()`. Optional `inspects_input_responses`: `True` adds a pass over a SEP-2322 retry's `inputResponses`, with `part` set to `inputResponses` and the request as sent upstream as the payload. Without it a validator judges the arguments alone |
 | `ValidatorPipeline` | `application/services/validator_pipeline.py` | Sorts by `(priority_hint, registration_index)`; the first enforced denial refuses the call. A validator that raises denies unless it declares `fail_open`; an `audit_only` denial is recorded, not enforced |
 | `build_validator_pipeline()` | `application/services/interceptor_registry.py` | Builds the pipeline from the `interceptors.validators` config list |
-| `PayloadSizeValidator` | `application/validators/payload_size.py` | The one built-in validator (`type: payload_size`): denies a `tools/call` whose JSON payload exceeds `max_bytes` (default 1000000) |
+| `PayloadSizeValidator` | `application/validators/payload_size.py` | The one built-in validator (`type: payload_size`): denies a `tools/call` whose JSON payload exceeds `max_bytes` (default 1000000). It opts in to a retry's `inputResponses`, so the arguments and the answers count against one limit |
 
 Validators are the only interceptors a configuration can register. With the
 section absent the pipeline is empty and every call passes:

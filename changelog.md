@@ -1,5 +1,15 @@
 # Changelog
 
+## [1.2.87](https://github.com/mcp-hangar/docs/compare/v1.2.86...v1.2.87) (2026-12-12)
+
+
+### Changed
+
+* **guides:** bring over upgrade notes for the latest release ([2cb6437](https://github.com/mcp-hangar/docs/commit/2cb643725aa6e99f49ae1af77870e3729684384d))
+* **reference:** regenerate the conformance pass table from core's run on main ([34706a5](https://github.com/mcp-hangar/docs/commit/34706a518ca114d1ad2fec08b9dcfe5b5c2dca52))
+* **reference:** regenerate the conformance pass table from core's run on main ([#698](https://github.com/mcp-hangar/docs/issues/698)) ([2065b1d](https://github.com/mcp-hangar/docs/commit/2065b1d57475df8fd899693bf818775c78d4d8bc))
+* **reference:** regenerate the released-artifacts matrix from GHCR ([466b88d](https://github.com/mcp-hangar/docs/commit/466b88d7958e76ed1be9779de05cb48a96012312))
+
 ## [1.2.86](https://github.com/mcp-hangar/docs/compare/v1.2.85...v1.2.86) (2026-12-07)
 
 

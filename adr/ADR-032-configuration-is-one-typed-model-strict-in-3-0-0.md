@@ -80,11 +80,11 @@ The configuration document is one pydantic v2 model:
 
 A section whose children are an open-ended map, such as server ids, tenant ids or role assignments, is typed as a map from a free key to a strict model. The keys are free; the values are not.
 
-**Plugin blocks.** A block that belongs to a plugin, such as an approval delivery channel or a discovery source type, is typed by a sub-model the plugin registers through its entry point. In 2.x, a block of a plugin that registers none is passed to the plugin with a warning. In 3.0.0 it is refused.
+**Plugin blocks.** A block that belongs to a plugin, such as an approval delivery channel or a discovery source type, is typed by a sub-model the plugin registers through its entry point. Core wraps that sub-model so that it forbids extra keys whatever the plugin declares. In 2.x, a block of a plugin that registers none is passed to the plugin with a warning, unless §5 makes its enclosing block refuse. In 3.0.0 it is refused.
 
 The model is the single list of keys and types. The key lists in `config_schema.py` and `_POLICY_KEYS` are derived from it or deleted. A key no reader declares therefore cannot be accepted, and a key a reader declares cannot be refused.
 
-**How 2.x builds it.** In 2.x the model is built leniently. A problem that §4 lets through is recorded with its path and replaced by the value the 2.41.0 reader would have used: an unknown key is left out, and an invalid value takes the reader's default. The readers still receive only the model. There is never a fallback to the `dict`.
+**How 2.x builds it.** In 2.x the model is built leniently. A problem that §4 lets through is recorded with its path, and the model holds whatever value the 2.41.0 reader would have used. An unknown key is left out. A value that reader accepted is kept as it read it. A reader's default is used only where that reader used its default. The readers still receive only the model. There is never a fallback to the `dict`.
 
 ### 2. Every path builds the same model
 
@@ -105,7 +105,7 @@ These paths build the model:
 - **The three unapplied fields.** `volumes`, `network` and `read_only` are such keys until a later change applies them.
 - **New REST fields need a permission decision.** A field added to what REST accepts gets its own permission decision, as `mcp_servers:local_launch` and `mcp_servers:peer_identity` did.
 
-**Interpolation.** Only an operator-written document is interpolated: the file, reload, `config_dict` and the builder. A REST body and a record restored from the store are taken literally, so `${...}` in them is plain text. A caller of the API never reads the gateway's environment through a value it supplied.
+**Interpolation.** Only an operator-written document is interpolated: the file, reload, `config_dict` and the builder. A REST body, a record restored from the store, a spec found by discovery and a hot-loaded spec are taken literally, so `${...}` in them is plain text. An unknown key in any of them is handled as an unknown key under §4. A caller of the API never reads the gateway's environment through a value it supplied.
 
 **The model decides shape, not trust.** What depends on the path stays with the path:
 
@@ -124,14 +124,16 @@ The model checks:
 
 Every error names the dotted path from the document root, for example `mcp_servers.m.tools.allow`.
 
-**Coercion is strict.** A value of the wrong YAML type is invalid. An interpolated value is a string, and it is converted only into a number, or into a boolean when it is exactly `true` or `false`. Some values would mean one thing to the 2.41.0 reader and another to the model, such as the string `"false"` in a boolean field. Such a value is refused in 2.x as well: picking either meaning silently could turn a control off.
+**Coercion is strict.** A value of the wrong YAML type is invalid. An interpolated value is a string, and it is converted only into a number, or into a boolean when it is exactly `true` or `false`.
+
+**Booleans refuse in 2.x.** Many 2.41.0 readers test a boolean setting by truthiness, so a string such as `"false"`, `"False"`, `"no"`, `"off"` or `"0"` reads as true. In 2.x, any value in a boolean field that is not a YAML boolean is refused, including an interpolated one. Keeping the old reading could leave a control on that the operator meant to turn off, and silently adopting the new reading could turn a control off. From 3.0.0 an interpolated `true` or `false` converts as described above, and any other non-boolean value is invalid and refused.
 
 ### 4. What refuses, by release
 
 | Input | 2.x | 3.0.0 |
 | --- | --- | --- |
 | Anything any 2.41.0 reader refuses at boot or reload, whatever the strict setting, including `build()` | Refuses | Refuses |
-| A value whose meaning would change between the 2.41.0 reader and the model (§3) | Refuses | Refuses |
+| A value in a boolean field that is not a YAML boolean, interpolated or not (§3) | Refuses | Refuses, except an interpolated `true` or `false`, which converts |
 | An unknown key at any depth, in the document or a REST body | Warns with its path and starts or answers; `HANGAR_CONFIG_STRICT=1` refuses | Refuses |
 | A value the model rejects that the 2.41.0 reader accepts or replaces with a default | Warns with its path and keeps the 2.41.0 value; `HANGAR_CONFIG_STRICT=1` refuses | Refuses |
 | `mcp-hangar config check` | Reports every row, exits 1 | Reports every row, exits 1 |
@@ -180,7 +182,9 @@ A field that holds a credential has a secret type. A map whose values may hold o
 
 **A diff shows that a secret changed, never its value.** The signal that it changed is not an unkeyed hash of the value.
 
-**The in-process dump keeps real values.** `HangarConfig.to_dict()` and the functions that return the configuration `dict` in process return real values, since the caller supplied them. They are never a served surface.
+**No served or written surface emits an unredacted dump.** `HangarConfig.to_dict()` returns the builder's own values to its caller, in process. Any surface that serves, exports, backs up or records a configuration, whatever function produces it, applies this section's redaction before anything leaves the process.
+
+**A backup is a redacted record, not a loadable configuration.** Its secrets are redacted, and its `__snapshot__` metadata is outside the model. A configuration is restored from the operator's own document.
 
 ### 7. One instance per load, immutable
 
@@ -194,9 +198,9 @@ A load or reload builds a new instance and hands it to every consumer. The insta
 | T2 | The same document through the file, `config_dict`, the `Hangar` builder and reload yields equal models. | unit |
 | T3 | An unknown key three levels deep warns with its dotted path, refuses under `HANGAR_CONFIG_STRICT=1`, and makes `config check` exit 1. | unit |
 | T4 | Every refusal the 2.41.0 readers raise, enumerated from the readers, still refuses with and without strict mode. | unit |
-| T5 | A REST create with an unknown body key warns in 2.x and refuses under strict mode, naming the path. A body value containing `${...}` is stored literally. | integration |
+| T5 | A REST create with an unknown body key is logged in 2.x with the path and the calling principal, and refused under strict mode with the path in the response. A body value containing `${...}` is stored literally. | integration |
 | T6 | For every secret-typed field, a known value never appears on any surface §6 lists. The test enumerates the fields from the model, so a new secret field is covered without editing it. A credential-shaped value in an untyped field is still redacted. | unit |
-| T7 | `"false"` in a boolean field is refused in 2.x. | unit |
+| T7 | In 2.x, `"false"`, `"False"`, `"no"`, `"off"`, `"0"` and an interpolated `${X}` with `X=false` are each refused in a boolean field. | unit |
 | T8 | A refused reload leaves the previous configuration in force. | integration |
 
 ## Consequences
@@ -213,7 +217,8 @@ A load or reload builds a new instance and hands it to every consumer. The insta
 
 - **Refactor size.** It touches every reader. mcp-hangar/mcp-hangar#1788 estimates 3-5k changed lines, which must ship as a sequence of PRs of at most 400 non-test lines each.
 - **More 2.x warnings.** Every 2.x minor that types a section can add warnings to configurations that were quiet, and each needs an `upgrade.d/` note.
-- **Some 2.x refusals.** A value whose meaning changes, such as a quoted boolean, refuses in a 2.x minor.
+- **Some 2.x refusals.** A non-boolean value in a boolean field refuses in a 2.x minor, including an interpolated `${X}`, until 3.0.0.
+- **`config check` runs plugin code.** Building the model imports the entry points that register plugin sub-models, so `config check` loads third-party code.
 - **3.0.0 breaks stale configurations.** A configuration carrying a stale key starts on 2.x and stops on 3.0.0.
 - **`config check` needs the environment.** To check values that come from `${VAR}`, it resolves them like the boot. Run where the variables are unset, it reports them as unresolved.
 - **The docs validator changes.** `scripts/check_config.py` in the docs reads `config_schema.py`'s key lists by path. It moves to the model's JSON Schema.

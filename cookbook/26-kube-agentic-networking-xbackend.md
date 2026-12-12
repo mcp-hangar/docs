@@ -267,6 +267,7 @@ From chart 0.15.73, the `mcp-hangar` chart renders the NetworkPolicy above with
 `networkPolicy.gatewayOnly`, off by default:
 
 ```yaml
+fullnameOverride: hangar                 # the Service the XBackend names
 config:
   trustedHosts:
     - agents-gw.example.internal:10001   # renders MCP_TRUSTED_HOSTS
@@ -291,9 +292,10 @@ networkPolicy:
   anyway, admit the scraper in `networkPolicy.additionalIngress`.
 - `networkPolicy.additionalIngress` is also where the approvers' namespace
   goes.
-- Install the release in the `Gateway`'s namespace and set the `XBackend`'s
-  `serviceName` to the chart's Service. An upstream outside that namespace on
-  a port other than 443 needs a `networkPolicy.additionalEgress` rule.
+- Install the release in the `Gateway`'s namespace. `fullnameOverride: hangar`
+  names the chart's Service `hangar`, which the `XBackend` above and the
+  trusted hosts expect. An upstream outside that namespace on a port other
+  than 443 needs a `networkPolicy.additionalEgress` rule.
 
 On an older chart, leave `gatewayOnly` out and keep the rest:
 `networkPolicy.enabled: true` (the default) admits the whole release namespace

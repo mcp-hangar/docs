@@ -80,7 +80,7 @@ The configuration document is one pydantic v2 model:
 
 A section whose children are an open-ended map, such as server ids, tenant ids or role assignments, is typed as a map from a free key to a strict model. The keys are free; the values are not.
 
-**Plugin blocks.** A block that belongs to a plugin, such as an approval delivery channel or a discovery source type, is typed by a sub-model the plugin registers through its entry point. Core wraps that sub-model so that it forbids extra keys whatever the plugin declares. In 2.x, a block of a plugin that registers none is passed to the plugin with a warning, unless §5 makes its enclosing block refuse. In 3.0.0 it is refused.
+**Plugin blocks.** A block that belongs to a plugin, such as an approval delivery channel or a discovery source type, is typed by a sub-model the plugin registers through its entry point. Core wraps that sub-model so that it forbids extra keys whatever the plugin declares. In 2.x, a block of a plugin that registers none is passed to the plugin with a warning, except under `approvals`, which §5 makes refuse. In 3.0.0 it is refused.
 
 The model is the single list of keys and types. The key lists in `config_schema.py` and `_POLICY_KEYS` are derived from it or deleted. A key no reader declares therefore cannot be accepted, and a key a reader declares cannot be refused.
 
@@ -134,8 +134,9 @@ Every error names the dotted path from the document root, for example `mcp_serve
 | --- | --- | --- |
 | Anything any 2.41.0 reader refuses at boot or reload, whatever the strict setting, including `build()` | Refuses | Refuses |
 | A value in a boolean field that is not a YAML boolean, interpolated or not (§3) | Refuses | Refuses, except an interpolated `true` or `false`, which converts |
-| An unknown key at any depth, in the document or a REST body | Warns with its path and starts or answers; `HANGAR_CONFIG_STRICT=1` refuses | Refuses |
-| A value the model rejects that the 2.41.0 reader accepts or replaces with a default | Warns with its path and keeps the 2.41.0 value; `HANGAR_CONFIG_STRICT=1` refuses | Refuses |
+| An unknown key or invalid value inside a trust-boundary block (§5) | Refuses | Refuses |
+| Any other unknown key, in the document or a REST body | Warns with its path and starts or answers; `HANGAR_CONFIG_STRICT=1` refuses | Refuses |
+| Any other value the model rejects that the 2.41.0 reader accepts or replaces with a default | Warns with its path and keeps the 2.41.0 value; `HANGAR_CONFIG_STRICT=1` refuses | Refuses |
 | `mcp-hangar config check` | Reports every row, exits 1 | Reports every row, exits 1 |
 
 Rules for the table:
@@ -147,23 +148,25 @@ Rules for the table:
 
 This record decides what 3.0.0 does with configuration. It does not schedule 3.0.0 or approve its other contents.
 
-### 5. Settled at acceptance: whether trust-boundary blocks refuse in 2.x
+### 5. Trust-boundary blocks refuse already in 2.x
 
-`auth: {enabledd: true}` is a gateway that believes it enabled authentication. In 2.41.0 it warns and starts where unauthenticated serving is allowed, for example on loopback or stdio. #1773 already moved the policy blocks to refuse in a minor release, as a security fix. The register will record one of these at acceptance:
+`auth: {enabledd: true}` is a gateway that believes it enabled authentication. In 2.41.0 it warns and starts where unauthenticated serving is allowed, for example on loopback or stdio. #1773 already moved the policy blocks to refuse in a minor release.
 
-- **(a) As §4 reads.** Only the rows marked Refuses refuse in 2.x.
-- **(b) Widen the refusal now.** In 2.x, an unknown key or an invalid value refuses in every block that grants, restricts or vouches for access. Everything else follows §4. The blocks are:
-  - `auth`, with its OIDC, OPA and API-key settings;
-  - `tool_access`;
-  - the tool and access policy blocks;
-  - a scope's `tool_projection`, with its pins, enforcement and withdrawals;
-  - a server's `auth`, `tls` and `tls.peer_identity`;
-  - `header_exposure`;
-  - the trust settings of `hot_loading`;
-  - `ssrf`;
-  - `headers.param_validation`;
-  - `ui_resources.tenants`;
-  - `approvals`.
+So in 2.x, an unknown key or an invalid value refuses, whatever the strict setting, in every block that grants, restricts or vouches for access:
+
+- `auth`, with its OIDC, OPA and API-key settings;
+- `tool_access`;
+- the tool and access policy blocks;
+- a scope's `tool_projection`, with its pins, enforcement and withdrawals;
+- a server's `auth`, `tls` and `tls.peer_identity`;
+- `header_exposure`;
+- the trust settings of `hot_loading`;
+- `ssrf`;
+- `headers.param_validation`;
+- `ui_resources.tenants`;
+- `approvals`, including a plugin channel's block.
+
+**What this means for upgrades.** Each 2.x minor that moves one of these blocks to the model refuses what it newly rejects there. It ships an `upgrade.d/` note that names the block and the newly refused input. Everything outside these blocks follows §4.
 
 ### 6. Secrets are a type, added to the passes that exist
 
@@ -202,6 +205,7 @@ A load or reload builds a new instance and hands it to every consumer. The insta
 | T6 | For every secret-typed field, a known value never appears on any surface §6 lists. The test enumerates the fields from the model, so a new secret field is covered without editing it. A credential-shaped value in an untyped field is still redacted. | unit |
 | T7 | In 2.x, `"false"`, `"False"`, `"no"`, `"off"`, `"0"` and an interpolated `${X}` with `X=false` are each refused in a boolean field. | unit |
 | T8 | A refused reload leaves the previous configuration in force. | integration |
+| T9 | `auth: {enabledd: true}` and an invalid value in each §5 block refuse boot, reload and `config check` without `HANGAR_CONFIG_STRICT`, naming the path. | unit |
 
 ## Consequences
 
@@ -217,7 +221,9 @@ A load or reload builds a new instance and hands it to every consumer. The insta
 
 - **Refactor size.** It touches every reader. mcp-hangar/mcp-hangar#1788 estimates 3-5k changed lines, which must ship as a sequence of PRs of at most 400 non-test lines each.
 - **More 2.x warnings.** Every 2.x minor that types a section can add warnings to configurations that were quiet, and each needs an `upgrade.d/` note.
-- **Some 2.x refusals.** A non-boolean value in a boolean field refuses in a 2.x minor, including an interpolated `${X}`, until 3.0.0.
+- **Some 2.x refusals.** Some inputs refuse in a 2.x minor, each with an `upgrade.d/` note:
+  - a non-boolean value in a boolean field, including an interpolated `${X}`, until 3.0.0;
+  - a stale or misspelled key in a trust-boundary block (§5), which stops a gateway that started before.
 - **`config check` runs plugin code.** Building the model imports the entry points that register plugin sub-models, so `config check` loads third-party code.
 - **3.0.0 breaks stale configurations.** A configuration carrying a stale key starts on 2.x and stops on 3.0.0.
 - **`config check` needs the environment.** To check values that come from `${VAR}`, it resolves them like the boot. Run where the variables are unset, it reports them as unresolved.
@@ -245,7 +251,11 @@ A load or reload builds a new instance and hands it to every consumer. The insta
 
 ### 4. Refuse unknown keys everywhere in the next 2.x minor
 
-- **Rejected**: a stale key that changes nothing would stop a working gateway on upgrade, and `config_schema.py` has promised the change for 3.0.0. §5 covers the narrower case where the unknown key sits at a trust boundary.
+- **Rejected**: a stale key that changes nothing would stop a working gateway on upgrade, and `config_schema.py` has promised the change for 3.0.0. §5 takes the narrower case where the unknown key sits at a trust boundary.
+
+### 5. Trust-boundary blocks warn until 3.0.0, like every other block
+
+- **Rejected**: `auth: {enabledd: true}` would keep starting without authentication on loopback and stdio for the rest of 2.x. Hangar fails closed at trust boundaries, as #1773 did for the policy blocks.
 
 ## References
 

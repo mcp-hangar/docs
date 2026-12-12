@@ -199,7 +199,7 @@ Rules for the table:
 
 `description_changes` sits in a scope's `tool_projection` block, and per tenant under `tenant_overrides` as pins do.
 
-**Invalid values refuse the configuration where it is typed.** Where the one typed configuration model of mcp-hangar/docs#461 is in force, `tool_projection` is a trust-boundary block. There an invalid `description_changes` value, or a malformed pin mapping as §7 defines it, refuses the configuration as a whole. A release without that model reads a malformed mapping as an unreadable pin, which under `block` withholds that tool alone.
+**Invalid values refuse the configuration where it is typed.** Where the one typed configuration model of [ADR-032](ADR-032-configuration-is-one-typed-model-strict-in-3-0-0.md) is in force, `tool_projection` is a trust-boundary block. There an invalid `description_changes` value, or a malformed pin mapping as §7 defines it, refuses the configuration as a whole. A release without that model reads a malformed mapping as an unreadable pin, which under `block` withholds that tool alone.
 
 ### 7. Migration
 
@@ -305,7 +305,7 @@ Rules for the table:
 
 ## References
 
-- [ADR-004](ADR-004-sep-1766-digest-pinning.md), [ADR-010](ADR-010-retire-agent-cloud-tier.md), [ADR-012](ADR-012-interceptor-sep-pin-tracking-policy.md), [ADR-016](ADR-016-approval-resolution-chokepoint.md); the one typed configuration model, mcp-hangar/docs#461 (Proposed in mcp-hangar/docs#702)
+- [ADR-004](ADR-004-sep-1766-digest-pinning.md), [ADR-010](ADR-010-retire-agent-cloud-tier.md), [ADR-012](ADR-012-interceptor-sep-pin-tracking-policy.md), [ADR-016](ADR-016-approval-resolution-chokepoint.md), [ADR-032](ADR-032-configuration-is-one-typed-model-strict-in-3-0-0.md)
 - mcp-hangar/mcp-hangar#1768 (epic), #1799, #1800, #1801, #1802, #1803, #1804, #1805, #1776, #893
 - `domain/services/digest_computation.py`, `domain/services/description_screen.py`, `application/read_models/tool_projection.py`, `application/services/pin_ledger.py`, `server/config.py`, `server/cli/services/pinning.py`, `domain/value_objects/tool_digest.py`, all in the mcp-hangar 2.41.0 wheel
 - pipelock `internal/mcp/tools/drift_cues.go`; Microsoft Agent Governance Toolkit, MCP Security Gateway 1.0 drift types; Rosado, TD Commons 10604; InfoQ, 2026-07-29; OWASP MCP Top 10, MCP03

@@ -190,7 +190,7 @@ Per-request controls are verified over real streamable HTTP, not with a mock con
 - **mTLS-bound tokens are refused** until a decision covers certificates forwarded by a proxy.
 - **Moving targets.** SEP-1932 and SEP-1933 are open, and an adopted profile may have to change with them.
 - **An early commitment to ID-JAG.** ID-JAG expects an identity assertion as the subject, so `id_jag` works only where the IdP accepts the token callers present to Hangar.
-- **More configuration.** Per-upstream credential modes add configuration that the one typed configuration model of mcp-hangar/docs#461 must cover.
+- **More configuration.** Per-upstream credential modes add configuration that the one typed configuration model of [ADR-032](ADR-032-configuration-is-one-typed-model-strict-in-3-0-0.md) must cover.
 
 ### Neutral
 
@@ -228,5 +228,5 @@ Per-request controls are verified over real streamable HTTP, not with a mock con
 - mcp-hangar/mcp-hangar#1896 (epic), mcp-hangar/mcp-hangar-operator#223
 - RFC 9449 (DPoP), RFC 8693 (token exchange), RFC 7523 (JWT bearer), RFC 8705 (mTLS-bound tokens), RFC 8707 (resource indicators)
 - SEP-1932 (DPoP profile for MCP), SEP-1933 (workload identity federation); MCP roadmap, 2026-08-22
-- [ADR-016](ADR-016-approval-resolution-chokepoint.md), [ADR-020](ADR-020-high-availability.md), [ADR-021](ADR-021-config-file-endpoints-outside-the-ssrf-policy.md), [ADR-028](ADR-028-the-front-door-invoke-gate-is-the-tool-access-policy.md), [ADR-030](ADR-030-an-upstream-is-pinned-by-its-key-at-the-connection.md); the one typed configuration model, mcp-hangar/docs#461 (Proposed in mcp-hangar/docs#702)
+- [ADR-016](ADR-016-approval-resolution-chokepoint.md), [ADR-020](ADR-020-high-availability.md), [ADR-021](ADR-021-config-file-endpoints-outside-the-ssrf-policy.md), [ADR-028](ADR-028-the-front-door-invoke-gate-is-the-tool-access-policy.md), [ADR-030](ADR-030-an-upstream-is-pinned-by-its-key-at-the-connection.md), [ADR-032](ADR-032-configuration-is-one-typed-model-strict-in-3-0-0.md)
 - `auth/infrastructure/jwt_authenticator.py`, `auth/config.py`, `domain/value_objects/config.py`, `domain/value_objects/security.py`, `http_client.py`, all in the mcp-hangar 2.41.0 wheel

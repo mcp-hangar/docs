@@ -3,11 +3,11 @@
 > **Prerequisite:** None
 > **You will need:** A running Streamable HTTP MCP server (test server provided below)
 > **Time:** 5 minutes
-> **Adds:** Single remote MCP server behind Hangar as control plane
+> **Adds:** Single remote MCP server behind Hangar as an MCP gateway
 
 ## The Problem
 
-You have one MCP server today. Tomorrow you'll have five. You need a control plane before that happens. Right now, Claude Desktop connects directly to your MCP server — no visibility, no lifecycle management, no single point of configuration. When you add the second server, you're managing two configs. By the fifth, it's chaos.
+You have one MCP server today. Tomorrow you'll have five. You need an MCP gateway before that happens. Right now, Claude Desktop connects directly to your MCP server — no visibility, no lifecycle management, no single point of configuration. When you add the second server, you're managing two configs. By the fifth, it's chaos.
 
 ## Prerequisites
 

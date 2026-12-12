@@ -95,7 +95,7 @@ Each remote upstream declares how Hangar authenticates to it, with one of four m
 - a caller authenticated with an API key;
 - a call resumed after approval ([ADR-016](ADR-016-approval-resolution-chokepoint.md), approval resolution) or deferral once the inbound token has expired. The caller retries with a fresh token.
 
-**One connection per caller.** Under a caller mode, each cache key below has its own upstream connection, and its own MCP session where the upstream uses sessions. These connections are bounded in number and closed when their cached token is evicted. The shared connection of 2.41.0 carries only the traffic Hangar starts itself.
+**One connection per caller.** Under a caller mode, each cache key below has its own upstream connection, and its own MCP session where the upstream uses sessions. These connections are bounded in number: at the bound the least recently used one is closed, and its caller reconnects on the next call. A connection is also closed when its cached token is evicted. The shared connection of 2.41.0 carries only the traffic Hangar starts itself.
 
 **One catalogue.** The tools Hangar lists, projects and pins are the ones the service credential sees:
 
@@ -106,7 +106,7 @@ Each remote upstream declares how Hangar authenticates to it, with one of four m
 
 **Scoped caching.** An exchanged token is cached under a key of issuer, `sub`, the whole `act` chain, tenant, requested scope and upstream. It is kept until the earlier of its own expiry and the inbound token's.
 
-**Where the subject token may go.** The caller's token is sent only to the token endpoint of its own issuer, taken from the discovery document of an issuer the configuration lists, or to an authorization server that operator-written configuration declares trusted for that issuer. Under a caller mode, the mode, the authorization server and the upstream's endpoint are set only in operator-written configuration, never through REST create or update.
+**Where the subject token may go.** The caller's token is sent only to the token endpoint of its own issuer, taken from the discovery document of an issuer the configuration lists, or to an authorization server that operator-written configuration declares trusted for that issuer. Under a caller mode, the mode, the authorization server and the upstream's endpoint are set only in operator-written configuration. They are never set through REST create or update, hot loading, discovery, or a restore from the durable store.
 
 This extends to the authorization server the trust that [ADR-021](ADR-021-config-file-endpoints-outside-the-ssrf-policy.md) (A Remote Upstream in the Configuration File Stays Outside the SSRF Policy) gives a remote upstream named in the configuration file.
 
@@ -164,7 +164,7 @@ The Kubernetes operator authenticates to core with a projected, audience-bound S
 | T7 | A parent and its sub-agent with the same `sub` and different `act` get different cached tokens, and no cached token outlives the inbound token. | unit |
 | T8 | A tool-access rule on the top-level actor refuses a sub-agent its parent may call as, and an OPA allow does not lift it. A rule keyed on a nested actor is refused at configuration load, and the OPA input carries no actor. | live |
 | T9 | A proof whose `htu` matches the `Host` header but not `resource_uri` is refused, and a replica that cannot reach the store refuses DPoP requests. | integration |
-| T10 | A caller-mode upstream without a service credential is refused at configuration load. REST create and `PUT /api/mcp_servers/{id}` cannot set a credential mode, an authorization server or the endpoint of a caller-mode upstream. | integration |
+| T10 | A caller-mode upstream without a service credential is refused at configuration load. REST create, `PUT /api/mcp_servers/{id}`, hot loading, discovery and restore cannot set a credential mode, an authorization server or the endpoint of a caller-mode upstream. | integration |
 | T11 | The subject token is sent to no authorization server other than its issuer's or one the configuration declares trusted for that issuer. | integration |
 | T12 | The operator's L7 push is attributed to its ServiceAccount subject with no `HANGAR_API_KEY` set. Another ServiceAccount, or another issuer asserting the same subject, gets no operator permission. | operator e2e |
 
@@ -185,6 +185,7 @@ Per-request controls are verified over real streamable HTTP, not with a mock con
 - **DPoP needs PostgreSQL.** A deployment without a `coordination:` block, even a single replica, refuses DPoP-bound tokens.
 - **Connections per caller.** A caller mode opens one upstream connection per cache key instead of one per upstream.
 - **Callers without a token lose access** to caller-mode upstreams: stdio callers, API-key callers, and resumptions after the token expired.
+- **No caller mode for Kubernetes-managed upstreams.** The operator registers upstreams through REST, so an upstream defined in an MCPServer resource can use only a service mode. Opening REST to caller modes would need its own permission, as `tls.peer_identity` has under [ADR-030](ADR-030-an-upstream-is-pinned-by-its-key-at-the-connection.md), and its own decision.
 - **One catalogue.** An upstream that shows different tools to different callers is served only the tools its service credential sees.
 - **mTLS-bound tokens are refused** until a decision covers certificates forwarded by a proxy.
 - **Moving targets.** SEP-1932 and SEP-1933 are open, and an adopted profile may have to change with them.
@@ -227,5 +228,5 @@ Per-request controls are verified over real streamable HTTP, not with a mock con
 - mcp-hangar/mcp-hangar#1896 (epic), mcp-hangar/mcp-hangar-operator#223
 - RFC 9449 (DPoP), RFC 8693 (token exchange), RFC 7523 (JWT bearer), RFC 8705 (mTLS-bound tokens), RFC 8707 (resource indicators)
 - SEP-1932 (DPoP profile for MCP), SEP-1933 (workload identity federation); MCP roadmap, 2026-08-22
-- [ADR-016](ADR-016-approval-resolution-chokepoint.md), [ADR-020](ADR-020-high-availability.md), [ADR-021](ADR-021-config-file-endpoints-outside-the-ssrf-policy.md), [ADR-028](ADR-028-the-front-door-invoke-gate-is-the-tool-access-policy.md); the one typed configuration model, mcp-hangar/docs#461 (Proposed in mcp-hangar/docs#702)
+- [ADR-016](ADR-016-approval-resolution-chokepoint.md), [ADR-020](ADR-020-high-availability.md), [ADR-021](ADR-021-config-file-endpoints-outside-the-ssrf-policy.md), [ADR-028](ADR-028-the-front-door-invoke-gate-is-the-tool-access-policy.md), [ADR-030](ADR-030-an-upstream-is-pinned-by-its-key-at-the-connection.md); the one typed configuration model, mcp-hangar/docs#461 (Proposed in mcp-hangar/docs#702)
 - `auth/infrastructure/jwt_authenticator.py`, `auth/config.py`, `domain/value_objects/config.py`, `domain/value_objects/security.py`, `http_client.py`, all in the mcp-hangar 2.41.0 wheel

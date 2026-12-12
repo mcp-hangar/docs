@@ -26,7 +26,7 @@ This section describes the published 2.41.0 wheel.
 
 **The halves are recorded, sometimes.**
 
-- `compute_digest_parts` (#1800) hashes the name and schemas through JCS, and a string description as the SHA-256 of its UTF-8 bytes. A description that is not a string gets no value.
+- `compute_digest_parts` (#1800) hashes the name and schemas through JCS, and the description as the SHA-256 of its UTF-8 bytes.
 - The pin ledger records both halves in `ToolPinRecorded` only when the served definition matches the pin at the moment the pin is recorded.
 - At boot, pins are recorded before servers start, so in practice the halves are mostly absent.
 
@@ -68,9 +68,9 @@ Tool annotations are in none of the digests. #893 decided to keep them out of th
 
 SEP-1913 (Trust and Sensitivity Annotations, Draft) would make tool annotations security metadata, and lists "annotation stripping if intermediaries don't propagate" as a risk. A server that lowers `destructiveHint` is a change a pin should see. A gateway that strips every annotation from every pinned tool is the intermediary SEP-1913 warns about.
 
-### Why this supersedes ADR-004
+### Why this replaces ADR-004 in full
 
-This record decides what a pin covers and what a change to a pinned tool means, which ADR-004 left implicit in one digest. The parts of ADR-004 that remain true are restated in §1, so ADR-004 can be read as history.
+This record decides what a pin covers and what a change to a pinned tool means, which ADR-004 left implicit in one digest. The parts of ADR-004 that remain true are restated in §1, so ADR-004 can be read as history once this record supersedes it.
 
 ## Decision
 
@@ -83,6 +83,7 @@ This record decides what a pin covers and what a change to a pinned tool means, 
 
 These parts of ADR-004 are not carried over:
 
+- its policy for servers that publish no digest (allow degraded, warn or block). Hangar computes every digest itself and reads none that a server publishes, so the SEP-1766 server-published digest takes no part in a pin. What governs a tool without a pin is `new_tools`. The internal `DigestUnknownPolicy` value stays, set to `block` wherever a pin is compared;
 - its agent and cloud components, retired by ADR-010;
 - its SEP-1763 interceptor commitment, whose surviving in-process surface is governed by [ADR-012](ADR-012-interceptor-sep-pin-tracking-policy.md);
 - its positioning as a reference implementation.
@@ -97,7 +98,9 @@ A pin records three digests:
 
 Each is compared on its own. The upstream binding of #1802 is compared as in 2.41.0.
 
-**Bad definitions fail closed.** A definition that cannot be validated or hashed fails closed for that tool alone: it is withheld and refused as a drifted tool is under `block`. Examples are a description that is not a string, or text that is not valid Unicode. Every other tool of the server is unaffected.
+**Bad definitions fail closed.** A definition that cannot be validated or hashed fails closed for that tool alone: it is withheld from listings and its calls are refused. That holds in every enforcement mode and for an unpinned tool too, since the failure needs no pin. Every other tool of the server is served and compared as usual, against the definitions served now.
+
+**What the ledger records.** For a three-digest pin, `ToolPinRecorded` carries all three digests. Its `sha256` field and the ledger's state key hold the SHA-256 of the JCS of `{structure, description, annotations}`, so a change to any of the three is a new pin record.
 
 **What is served.** Under `block`, a tool with a three-digest pin is served with its `annotations`, since the pin now vouches for them. Its top-level `title`, `execution`, `icons` and `_meta` stay unserved, as in 2.41.0.
 
@@ -121,28 +124,36 @@ When a served definition differs from its pin, the gateway assigns exactly one c
 
 **What makes a cue new.** The screen runs on both texts without its per-class cap. Each cue is taken together with the sentence that contains it. A cue in the new text is new unless the approved text holds the same cue class in an identical sentence. Reusing an approved trigger phrase in a new sentence therefore makes a new cue, as does adding text next to an approved cue.
 
-**What the classifier reads.** The class is a pure function of the approved and the new definition:
+- **A sentence** ends at a line break, or at `.`, `!` or `?` followed by whitespace or the end of the text. A dot inside a URL or a path does not end one.
+- **Identical** means the same UTF-8 bytes. No Unicode normalisation, case folding or whitespace folding is applied.
+- **The text is bounded.** The screen reads the new text only up to the same bound the ledger keeps for the approved text. A longer text is not screened and the change is `description_cue`.
 
+**What the classifier reads.** The class is a function of the approved definition, the new definition and the version of the screen's patterns:
+
+- the screen version is recorded with every class, so a class can be explained after the patterns change;
 - the cross-server name rule of `tool_reference` does not take part, since it depends on which servers are running;
 - `url_or_path` reads the tool's own `inputSchema`, which a description-only change leaves unchanged.
 
+Two replicas agree on a class only when they run the same screen version and read the approved definition from the same ledger. Replicas with separate event stores can disagree; the stricter result is the one an operator should expect from a fleet.
+
 **Annotation direction** is judged on effective values: an absent hint has the specification's default.
 
-**The approved text, and when it can be trusted.**
+**The approved definition, and when it can be trusted.**
 
-- **Where it lives.** The approved description and `annotations.title` are recorded in the pin ledger. That happens the first time any replica serves a definition that matches the pin, whether for a server, group or tenant pin, as a backfill event if the pin was recorded earlier.
-- **When it is used.** The text is used only when its SHA-256 equals the pin's description digest.
-- **When it is not.** Where no such text is available, or it is longer than the bound the ledger keeps, the change is `description_cue`.
-- **How it is exported.** The text is data: every export of the ledger escapes it.
+- **Where it lives.** The approved description and the approved `annotations` object, `annotations.title` included, are recorded in the pin ledger. That happens the first time any replica serves a definition that matches the pin, whether for a server, group or tenant pin, as a backfill event if the pin was recorded earlier.
+- **When it is used.** The description is used only when its SHA-256 equals the pin's description digest. The `annotations` object is used only when the SHA-256 of its JCS equals the pin's annotation digest. Neither is ever taken from a definition served earlier.
+- **When it is not.** Where no verified description is available, or it is longer than the bound the ledger keeps, a description change is `description_cue`. Where no verified `annotations` object is available, any annotation change, the title included, is `structural`.
+- **How it is handled.** The text is data. Every sink that carries it escapes it: ledger exports, the mismatch event, the CEF export and logs.
 
 **Where the reason is shown.** Each class carries its reason: the cue class and the matched text, or the annotation with its old and new values. The reason, the matched text and any old/new diff appear only on operator surfaces:
 
 - `mcp-hangar why`;
+- the re-approval console of #1799;
 - REST under a configuration-reading permission;
 - logs;
-- the audit record.
+- the audit record, including its delivery on `/ws/events` to subscribers holding `audit:read`, confined to their tenant as in 2.41.0. That delivery is intended: an auditor of a tenant sees what changed in that tenant's tools.
 
-They never appear in a `hangar_*` result, a withheld tool's reason, or an approval message a client receives, so drifted text never reaches a model through Hangar.
+Traces carry the class only. The reason, matched text and diff never appear in a `hangar_*` result, a withheld tool's reason, or an approval message a client receives, so drifted text never reaches a model through Hangar.
 
 ### 4. What each class does under each enforcement mode
 
@@ -162,6 +173,7 @@ Rules for the table:
   - refusal while authentication is off;
   - the record's storage, its precedence over the file, its behaviour on reload and its replication.
 - **Strictest scope wins.** When a tool is pinned on more than one scope, such as a server and a group that serves it, each scope's mode and `description_changes` apply. A change refused by any of them is refused.
+- **A tenant override only tightens.** A pin under `tenant_overrides` replaces the scope's pin for that tenant, narrowest first, as in 2.41.0. A tenant's `description_changes` does not: `refuse` at either level refuses, so a tenant's `record` cannot loosen its scope's `refuse`.
 - **A served change does not re-approve.** Under `record`, a served `description_plain` change does not move the pin. The next change is classified against the approved text, so a series of small changes is judged against what was approved, not against the last one served.
 
 ### 5. The direction rule for annotations
@@ -180,21 +192,29 @@ Rules for the table:
 - **`annotations.title` is text.** It is display text a model can read, so a change to it is screened like a description.
 - **Unknown annotations are `structural`.** A change to any other member of `annotations` has no direction rule, so it is `structural` until a later decision adds one. That includes a future sensitivity category under SEP-1913.
 - **Mixed changes are `structural`.** A change that moves one hint toward safer and another toward cautious is `structural`.
+- **Values the specification does not define are `structural`.** A hint whose old or new value is not a boolean has no direction.
+- **A change with no effect is `description_plain`.** A change that leaves every effective value equal, such as `destructiveHint: true` written where it was absent, moves the annotation digest and nothing else.
 
 ### 6. Where the settings live
 
-`description_changes` sits in a scope's `tool_projection` block, and per tenant under `tenant_overrides` as pins do. `tool_projection` is a trust-boundary block under ADR-032 (one typed configuration model, mcp-hangar/docs#461) §5, so an invalid value refuses.
+`description_changes` sits in a scope's `tool_projection` block, and per tenant under `tenant_overrides` as pins do.
+
+**Invalid values refuse the configuration where it is typed.** Where the one typed configuration model of mcp-hangar/docs#461 is in force, `tool_projection` is a trust-boundary block. There an invalid `description_changes` value, or a malformed pin mapping as §7 defines it, refuses the configuration as a whole. A release without that model reads a malformed mapping as an unreadable pin, which under `block` withholds that tool alone.
 
 ### 7. Migration
 
 **Legacy pins keep working.** A pin whose value is a single SHA-256 string is read as the whole digest and compared as in 2.41.0. Every change to such a tool is refused under `block`, and it is served without annotations, as in that release.
 
-**New pins are a mapping:** `<tool>: {structure: <sha256>, description: <sha256>, annotations: <sha256>}`. Each member is required. A mapping with a missing, `null`, extra or malformed member registers the unreadable pin of 2.41.0 (`UNREADABLE_PIN_SHA256`). Under `block` that withholds the tool until the pin is fixed.
+**New pins are a mapping:** `<tool>: {structure: <sha256>, description: <sha256>, annotations: <sha256>}`. Each member is required. A mapping with a missing, `null`, extra or malformed member is malformed. Where the typed configuration model is in force it refuses the configuration (§6). Otherwise it registers the unreadable pin of 2.41.0 (`UNREADABLE_PIN_SHA256`), which under `block` withholds the tool until the pin is fixed.
 
 **Two verbs:**
 
-- **`mcp-hangar pin --write`** keeps its meaning: approve what is served now. It writes the three-digest form, and it re-approves drift, as in 2.41.0. It names each tool whose pin it changes, with that change's class.
-- **`mcp-hangar pin --upgrade`** converts legacy pins to the three-digest form only for tools whose served definition still matches the legacy digest. A drifted legacy pin stays legacy, and stays refused. It covers server, group and tenant pins.
+- **`mcp-hangar pin --write`** keeps its meaning: approve what is served now. It writes the three-digest form, and it re-approves drift, as in 2.41.0. It names each tool whose pin it changes, with that change's class. Like 2.41.0 it writes server pins only; a group or tenant pin is re-approved by editing the configuration with the digests that `mcp-hangar why` and the re-approval console of #1799 show.
+- **`mcp-hangar pin --upgrade`** converts legacy pins to the three-digest form, for server, group and tenant pins, only for tools that meet both conditions:
+  - the served definition still matches the legacy digest;
+  - the served `annotations` are absent or `{}`. A legacy pin never covered annotations, so a matching legacy digest says nothing about them.
+
+  It writes the annotation digest of `{}`. Every other tool keeps its legacy pin and its 2.41.0 behaviour, and `--upgrade` lists it with the reason, so the operator approves it with `--write` or by hand after reading its annotations.
 
 **The ledger** records each change of form, so a pin reverted from three digests to one is visible in the history.
 
@@ -211,10 +231,14 @@ Rules for the table:
 | T7 | `outputSchema` moving between absent and `{}` changes the structural digest. | unit |
 | T8 | `destructiveHint` true to false is `structural`, false to true is `description_plain`, and a change to an unknown annotation member is `structural`, on the front door and over REST. | integration |
 | T9 | A tool pinned on a server with `record` and on its group with `refuse` is refused for a `description_plain` change. | integration |
-| T10 | A non-string description, and text that is not valid Unicode, withhold that tool alone. | integration |
-| T11 | A malformed pin mapping withholds the tool under `block`. | unit |
+| T10 | A definition that cannot be validated or hashed withholds that tool alone, in every mode and pinned or not, and the server's other tools are compared against their current definitions. | integration |
+| T11 | A malformed pin mapping refuses the configuration under the typed model, and withholds the tool under `block` without it. | unit |
 | T12 | Two replicas give the same class for the same change, and a tenant pin is classified against its own approved text. | live |
 | T13 | No reason, matched text or diff appears in any `hangar_*` result or client-visible approval message. | integration |
+| T14 | `pin --upgrade` leaves a matching legacy pin legacy and lists the tool when the served `annotations` are not absent or `{}`. | integration |
+| T15 | An annotation change with no verified approved `annotations` object in the ledger is `structural`, and a served earlier definition is never used as the approved one. | unit |
+| T16 | Two replicas at different screen versions record their versions with the class, and a tenant's `record` under a scope's `refuse` refuses. | integration |
+| T17 | A 2.41.0 replica beside a replica of this release withholds every tool pinned in the three-digest form under `block`. | live |
 
 ## Consequences
 
@@ -229,18 +253,21 @@ Rules for the table:
 ### Negative
 
 - **The screen is a set of patterns, not a proof.** A paraphrase it does not know is `description_plain`. Under `record` such a change reaches the model unreviewed. The default, `refuse`, does not have this gap.
+- **`tool_reference` is weaker here than at first pin.** Without the cross-server name rule it matches only generic phrases about other tools, so a new mention of another server's tool by name is `description_plain`.
+- **Deleting a sentence is `description_plain`.** Removing a restrictive sentence, such as a warning not to call the tool without confirmation, adds no cue. Under `record` it is served.
+- **Without an event store `record` never serves.** With `NullEventStore` no approved text is ever available, so every description change is `description_cue`. That fails closed, and it keeps the toil of `refuse`.
+- **A cautious annotation change is still refused by default.** Under `refuse` it is `description_plain` and stops the tool until re-approved, the objection Alternative 5 raises. The difference is that `record` serves it, while a structural digest would refuse it under every setting.
 - **The default keeps the toil.** Under `refuse`, every wording change still stops the tool until it is re-approved, the cost Alternative 1 names. An operator must choose `record` to trade it for the screen's coverage.
 - **The ledger holds upstream text.** It grows by the approved description text, which the event log did not hold before.
 - **Two pin forms coexist** until the legacy form is removed by a later decision.
-- **Rolling back is an outage.** A 2.41.0 replica reads a three-digest pin as unreadable and withholds the tool under `block`. A rollback, or a fleet of mixed versions, withholds every tool pinned in the new form until the pins are rewritten.
+- **Rolling back is an outage.** A 2.41.0 replica reads a three-digest pin as unreadable and withholds the tool under `block`. A rollback, or a fleet of mixed versions, withholds every tool pinned in the new form until the pins are rewritten. A `description_changes` key is unknown to such a release: 2.41.0 warns about it by default, and a release that refuses unknown keys in `tool_projection` but predates this record refuses to start. Remove the key before rolling back.
 - **The direction rule covers four hints.** Any other annotation change is refused under `block` until a later decision adds its direction. Under SEP-1913 that could be frequent.
 - **One more per-scope setting,** `description_changes`, in every pin view and in the typed configuration model.
 
 ### Neutral
 
-- **ADR-004 is superseded.** Its status line names this record, and its body is unchanged. What stays valid of it, including the configuration as the authority for a pin, is restated in §1.
+- **ADR-004 is superseded when this record is accepted.** Its status line then names this record, and its body stays unchanged. What stays valid of it, including the configuration as the authority for a pin, is restated in §1.
 - **The digest format is still Hangar's own.** A format agreed in the MCP spec process (#1805) would be a later decision.
-- **The record number assumes ADR-032 is merged first.**
 
 ## Alternatives Considered
 
@@ -278,8 +305,8 @@ Rules for the table:
 
 ## References
 
-- [ADR-004](ADR-004-sep-1766-digest-pinning.md), [ADR-010](ADR-010-retire-agent-cloud-tier.md), [ADR-012](ADR-012-interceptor-sep-pin-tracking-policy.md), [ADR-016](ADR-016-approval-resolution-chokepoint.md), ADR-032 (Proposed in mcp-hangar/docs#702)
+- [ADR-004](ADR-004-sep-1766-digest-pinning.md), [ADR-010](ADR-010-retire-agent-cloud-tier.md), [ADR-012](ADR-012-interceptor-sep-pin-tracking-policy.md), [ADR-016](ADR-016-approval-resolution-chokepoint.md); the one typed configuration model, mcp-hangar/docs#461 (Proposed in mcp-hangar/docs#702)
 - mcp-hangar/mcp-hangar#1768 (epic), #1799, #1800, #1801, #1802, #1803, #1804, #1805, #1776, #893
-- `domain/services/digest_computation.py`, `domain/services/description_screen.py`, `application/read_models/tool_projection.py`, `application/services/pin_ledger.py`, `server/config.py`, `server/cli/services/pinning.py`, all in the mcp-hangar 2.41.0 wheel
+- `domain/services/digest_computation.py`, `domain/services/description_screen.py`, `application/read_models/tool_projection.py`, `application/services/pin_ledger.py`, `server/config.py`, `server/cli/services/pinning.py`, `domain/value_objects/tool_digest.py`, all in the mcp-hangar 2.41.0 wheel
 - pipelock `internal/mcp/tools/drift_cues.go`; Microsoft Agent Governance Toolkit, MCP Security Gateway 1.0 drift types; Rosado, TD Commons 10604; InfoQ, 2026-07-29; OWASP MCP Top 10, MCP03
 - SEP-1913 Trust and Sensitivity Annotations (Draft); MCP specification 2025-11-25, `ToolAnnotations`

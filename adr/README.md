@@ -22,6 +22,7 @@ Implementation progress and release evidence are maintained below and in the lin
 | --- | --- | --- |
 | [001](ADR-001-cqrs.md) | Command Query Responsibility Segregation (CQRS) | Commands and queries have separate dispatch contracts. |
 | [003](ADR-003-sagas.md) | Saga Pattern | Multi-step recovery and failover use sagas. |
+| [004](ADR-004-sep-1766-digest-pinning.md) | Preemptive Implementation of SEP-1766 (Digest Pinning) and SEP-1763 (Interceptor Framework) | Core retains tool-contract digest pinning; the agent/cloud split was retired by ADR-010. |
 | [008](ADR-008-tasks-relay-only.md) | Task Governance is Relay-Only -- Hangar is a Task Relay, Not a Task Executor | Hangar remains a relay rather than an executor; the deferral was replaced by ADR-014. |
 | [009](ADR-009-independent-release-topology.md) | Independent Release Topology -- Core, Operator Image, Agent Image, and OCI Helm Charts Release on Their Own SemVer | Core, operator and charts release independently; ADR-010 retired the agent lane. |
 | [010](ADR-010-retire-agent-cloud-tier.md) | Retire the Agent + Hangar Cloud Product Tier | The agent/cloud product tier is retired; governance runs in core. |
@@ -45,13 +46,12 @@ Implementation progress and release evidence are maintained below and in the lin
 | [029](ADR-029-one-enrichment-boundary-and-a-bounded-decision-vocabulary.md) | One Enrichment Boundary and a Bounded Decision Vocabulary for Traces | One enrichment boundary emits bounded decisions with explicit causal and privacy contracts; amended so a visible refusal names itself to its caller in bounded terms. |
 | [030](ADR-030-an-upstream-is-pinned-by-its-key-at-the-connection.md) | An Upstream Is Pinned by Its Key at the Connection, and Attestation Is a Declared Source of the Key | A remote upstream with a peer identity is reached only through a connection that ends at a listed key, checked in the TLS handshake; a KBS-attested origin of the keys is a declaration Hangar records, not verifies. How a `kbs-attested` key is provisioned and what its release is bound to is decided by [ADR-031](ADR-031-a-kbs-attested-key-is-bound-to-code-identity-through-init-data.md). |
 | [031](ADR-031-a-kbs-attested-key-is-bound-to-code-identity-through-init-data.md) | A kbs-attested Key Is Bound to Code Identity Through Init-Data, and the Kubernetes Operator Only Carries It | `kbs-attested` declares code identity in an appraised TEE, not instance identity: a KBS released the key against the whole init-data hash. The Kubernetes operator copies `spec.initData` verbatim, publishes its digests, and refuses tagged images, Secret-sourced env and host-supplied volumes on such a server. |
-| [033](ADR-033-a-pin-tells-a-structural-change-from-a-description-change.md) | A Pin Tells a Structural Change From a Description Change, and Classifies the Description Change | Proposed. A pin holds a structural, a description and an annotation digest, compared separately. A change gets one class (`upstream`, `structural`, `description_cue`, `description_plain`) from one classifier, built on the shipped description screen and a direction rule for annotations; drifted text is shown only on operator surfaces. Under `block`, `structural` and `description_cue` are refused until re-approved, and `description_plain` follows the per-scope `description_changes: refuse \| record`, default `refuse`. Legacy single-digest pins keep working. Supersedes ADR-004. |
+| [033](ADR-033-a-pin-tells-a-structural-change-from-a-description-change.md) | A Pin Tells a Structural Change From a Description Change, and Classifies the Description Change | Proposed. Supersedes ADR-004 once accepted; until then ADR-004 and the shipped single digest stay in force. A pin holds a structural, a description and an annotation digest, compared separately. A change gets one class (`upstream`, `structural`, `description_cue`, `description_plain`) from one classifier, built on the shipped description screen and a direction rule for annotations; drifted text is shown only on operator surfaces. Under `block`, a `description_plain` change follows the per-scope `description_changes: refuse \| record`, default `refuse`. |
 
 ## Historical and deprecated records
 
 | ADR | Title | Disposition |
 | --- | --- | --- |
-| [004](ADR-004-sep-1766-digest-pinning.md) | Preemptive Implementation of SEP-1766 (Digest Pinning) and SEP-1763 (Interceptor Framework) | Superseded by [ADR-033](ADR-033-a-pin-tells-a-structural-change-from-a-description-change.md) (what a pin covers and what a change to a pinned tool means; ADR-033 restates the approval source and the `audit`/`warn`/`block` modes that remain). ADR-010 had already retired its agent/cloud components. |
 | [002](ADR-002-event-sourcing.md) | Event Sourcing | Superseded by [ADR-018](ADR-018-event-sourcing-actually-wired.md) (the decision was never wired; ADR-018 records the shape that was actually built) |
 | [005](ADR-005-sep-1763-interceptor-compliance.md) | SEP-1763 Interceptor Framework Compliance | Superseded by [ADR-010](ADR-010-retire-agent-cloud-tier.md) (the hangar-agent interceptor sidecar is retired) |
 | [006](ADR-006-tetragon.md) | Runtime Enforcement Strategy -- Tetragon-First, Pluggable Backend | Superseded by [ADR-010](ADR-010-retire-agent-cloud-tier.md) (kernel-level runtime enforcement retired with the agent/cloud tier) |
@@ -69,7 +69,6 @@ Some later records replace only part of an earlier design while the rest remains
 | Earlier record | Later record | Relationship |
 | --- | --- | --- |
 | ADR-004 | ADR-010 | Retires the agent/cloud enforcement split; core digest pinning remains. |
-| ADR-004 | ADR-033 | Supersedes it: three digests per pin, deterministic change classes, annotations pinned; approval source and enforcement modes carried over. |
 | ADR-008 | ADR-014 | Replaces the relay deferral; retains the prohibition on becoming an executor. |
 | ADR-009 | ADR-010 | Retires the agent release lane; independent release ownership remains. |
 | ADR-014 | ADR-015 | Corrects the SDK wire premise and governs the served task wire. |

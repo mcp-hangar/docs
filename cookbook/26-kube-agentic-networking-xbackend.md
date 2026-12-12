@@ -348,8 +348,7 @@ What the test saw from one pod, with an `echo` tool projected as well:
   (p50, tracing off; about 5 ms of it logging). That path has since been
   profiled
   ([mcp-hangar#2311](https://github.com/mcp-hangar/mcp-hangar/issues/2311)), and
-  the fixes shipped in 2.41.0 and 2.42.0 brought Hangar's added cost on loopback
-  from about 15 ms to about 3.4 ms p50. The cluster figure was not measured
+  its fixes shipped in 2.41.0 and 2.42.0. The cluster figure was not measured
   again.
 
 ## Key Config Reference

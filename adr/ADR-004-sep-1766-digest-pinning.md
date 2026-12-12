@@ -1,6 +1,6 @@
 # ADR-004: Preemptive Implementation of SEP-1766 (Digest Pinning) and SEP-1763 (Interceptor Framework)
 
-**Status:** Accepted — partially superseded by [ADR-010](ADR-010-retire-agent-cloud-tier.md) (the agent/cloud enforcement split; the digest-pinning capability remains in core)
+**Status:** Superseded by [ADR-033](ADR-033-a-pin-tells-a-structural-change-from-a-description-change.md)
 **Date:** 2026-05-01
 **Authors:** MCP Hangar Team
 

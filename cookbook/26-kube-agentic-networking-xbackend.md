@@ -263,23 +263,44 @@ applies there.
 
 ### With the Helm chart
 
-The `mcp-hangar` chart already has what this needs:
+From chart 0.15.73, the `mcp-hangar` chart renders the NetworkPolicy above with
+`networkPolicy.gatewayOnly`, off by default:
 
-- `config.trustedHosts` renders `MCP_TRUSTED_HOSTS`. List the gateway's
-  `host:port`.
-- `networkPolicy.enabled: true` (the default) admits the release namespace on
-  the service port. With the `Gateway` and Hangar alone in that namespace and
-  agents elsewhere, only the Envoy pods qualify. Any other pod in the namespace
-  is admitted too.
-- `networkPolicy.allowMonitoring: true` opens the same port to the monitoring
-  namespace. Set it to `false`, or accept that namespace as a caller that
-  Hangar still authenticates.
-- `networkPolicy.additionalIngress` is where the approvers' namespace goes.
+```yaml
+config:
+  trustedHosts:
+    - agents-gw.example.internal:10001   # renders MCP_TRUSTED_HOSTS
+    - hangar
+    - hangar:8080
+networkPolicy:
+  allowMonitoring: false
+  gatewayOnly:
+    enabled: true
+    podSelector:
+      gateway.networking.k8s.io/gateway-name: agents-gw
+    namespace: ""                        # the Gateway's namespace; empty is the release namespace
+```
+
+- It replaces the chart's release-namespace rule with one for the gateway's
+  Envoy pods. It also admits the chart's own `helm test` pod, which only
+  asks `/health/ready`.
+- The render fails with an empty `podSelector` (it would match every pod) or
+  without trusted hosts.
+- It also fails with `networkPolicy.allowMonitoring: true`, the default, which
+  opens the same port, `/mcp` included, to the monitoring namespace. To scrape
+  anyway, admit the scraper in `networkPolicy.additionalIngress`.
+- `networkPolicy.additionalIngress` is also where the approvers' namespace
+  goes.
 - Install the release in the `Gateway`'s namespace and set the `XBackend`'s
   `serviceName` to the chart's Service. An upstream outside that namespace on
   a port other than 443 needs a `networkPolicy.additionalEgress` rule.
 
-This was checked with `helm template`, not on a cluster.
+On an older chart, leave `gatewayOnly` out and keep the rest:
+`networkPolicy.enabled: true` (the default) admits the whole release namespace
+on the service port. With the `Gateway` and Hangar alone in that namespace,
+only the Envoy pods qualify, but any other pod in it is admitted too.
+
+The chart values were checked with `helm template`, not on a cluster.
 
 ## Try It
 

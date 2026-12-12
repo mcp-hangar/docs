@@ -26,7 +26,7 @@ This section describes the published 2.41.0 wheel.
 
 **The halves are recorded, sometimes.**
 
-- `compute_digest_parts` (#1800) hashes the name and schemas through JCS, and the description as the SHA-256 of its UTF-8 bytes.
+- `compute_digest_parts` (#1800) hashes the name and schemas through JCS, and a non-empty string description as the SHA-256 of its UTF-8 bytes.
 - The pin ledger records both halves in `ToolPinRecorded` only when the served definition matches the pin at the moment the pin is recorded.
 - At boot, pins are recorded before servers start, so in practice the halves are mostly absent.
 
@@ -98,9 +98,9 @@ A pin records three digests:
 
 Each is compared on its own. The upstream binding of #1802 is compared as in 2.41.0.
 
-**Bad definitions fail closed.** A definition that cannot be validated or hashed fails closed for that tool alone: it is withheld from listings and its calls are refused. That holds in every enforcement mode and for an unpinned tool too, since the failure needs no pin. Every other tool of the server is served and compared as usual, against the definitions served now.
+**Bad definitions fail closed.** A definition that does not validate as an MCP `Tool` of the protocol revision being served, or cannot be hashed, fails closed for that tool alone: it is withheld from listings and its calls are refused. That holds in every enforcement mode and for an unpinned tool too, since the failure needs no pin. Every other tool of the server is served and compared as usual, against the definitions served now.
 
-**What the ledger records.** For a three-digest pin, `ToolPinRecorded` carries all three digests. Its `sha256` field and the ledger's state key hold the SHA-256 of the JCS of `{structure, description, annotations}`, so a change to any of the three is a new pin record.
+**What the ledger records.** For a three-digest pin, `ToolPinRecorded` carries all three digests. Its `sha256` field and the ledger's state key hold the SHA-256 of the JCS of `{structure, description, annotations}`, so a change to any of the three is a new pin record. Each record names its form, legacy or three-digest, and any code that compares a recorded `sha256` with a served definition, such as the ledger's reconciliation and the pinned digest shown in listings, computes the value of that form.
 
 **What is served.** Under `block`, a tool with a three-digest pin is served with its `annotations`, since the pin now vouches for them. Its top-level `title`, `execution`, `icons` and `_meta` stay unserved, as in 2.41.0.
 
@@ -134,7 +134,7 @@ When a served definition differs from its pin, the gateway assigns exactly one c
 - the cross-server name rule of `tool_reference` does not take part, since it depends on which servers are running;
 - `url_or_path` reads the tool's own `inputSchema`, which a description-only change leaves unchanged.
 
-Two replicas agree on a class only when they run the same screen version and read the approved definition from the same ledger. Replicas with separate event stores can disagree; the stricter result is the one an operator should expect from a fleet.
+Two replicas agree on a class only when they run the same screen version and read the approved definition from the same ledger. Replicas with separate event stores can disagree, so agreement across a fleet requires a shared ledger.
 
 **Annotation direction** is judged on effective values: an absent hint has the specification's default.
 

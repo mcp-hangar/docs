@@ -46,6 +46,7 @@ Implementation progress and release evidence are maintained below and in the lin
 | [029](ADR-029-one-enrichment-boundary-and-a-bounded-decision-vocabulary.md) | One Enrichment Boundary and a Bounded Decision Vocabulary for Traces | One enrichment boundary emits bounded decisions with explicit causal and privacy contracts; amended so a visible refusal names itself to its caller in bounded terms. |
 | [030](ADR-030-an-upstream-is-pinned-by-its-key-at-the-connection.md) | An Upstream Is Pinned by Its Key at the Connection, and Attestation Is a Declared Source of the Key | A remote upstream with a peer identity is reached only through a connection that ends at a listed key, checked in the TLS handshake; a KBS-attested origin of the keys is a declaration Hangar records, not verifies. How a `kbs-attested` key is provisioned and what its release is bound to is decided by [ADR-031](ADR-031-a-kbs-attested-key-is-bound-to-code-identity-through-init-data.md). |
 | [031](ADR-031-a-kbs-attested-key-is-bound-to-code-identity-through-init-data.md) | A kbs-attested Key Is Bound to Code Identity Through Init-Data, and the Kubernetes Operator Only Carries It | `kbs-attested` declares code identity in an appraised TEE, not instance identity: a KBS released the key against the whole init-data hash. The Kubernetes operator copies `spec.initData` verbatim, publishes its digests, and refuses tagged images, Secret-sourced env and host-supplied volumes on such a server. |
+| [032](ADR-032-configuration-is-one-typed-model-strict-in-3-0-0.md) | Configuration Is One Typed Model, and 3.0.0 Refuses What It Cannot Read | Proposed. One frozen pydantic model with `extra="forbid"` covers the whole configuration document, and every load path, `config check` and REST create and update build it; only an operator-written document is interpolated. In 2.x every existing refusal stays and other unknown keys and invalid values warn; 3.0.0 refuses them with no opt-out. Secret fields are redacted by type, in addition to the name and value-shape passes. Blocks that grant, restrict or vouch for access (`auth`, `tool_access`, policy, `tool_projection`, a server's `tls` and the others §5 lists) refuse unknown keys and invalid values already in 2.x. |
 
 ## Historical and deprecated records
 
@@ -96,9 +97,6 @@ This is a living evidence map, separate from immutable accepted decisions. A mer
 
 These issues are proposals, not numbered or accepted ADRs:
 
-- [docs #461](https://github.com/mcp-hangar/docs/issues/461): one typed
-  configuration model and validation policy. The model decision and a future
-  major-release decision are separate; this register does not approve 3.0.
 - [docs #464](https://github.com/mcp-hangar/docs/issues/464): structural and
   description drift, deterministic classification and re-approval policy.
   Today's digest contract remains in force until a new decision replaces it.

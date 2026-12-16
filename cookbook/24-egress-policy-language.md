@@ -141,7 +141,9 @@ always wins. Arguments that cannot be serialized for inspection also fail closed
 A SEP-2322 retry's `inputResponses` (the answers a caller sends back after an
 `InputRequiredResult`) are scanned for the same patterns, and count with the
 arguments against `maxPayloadBytes`. `Mcp-Param-*` header selectors do not read
-them: SEP-2243 mirrors only arguments into headers.
+them: SEP-2243 mirrors only `inputSchema` properties into headers, and an answer
+has none. Answers sent with `tasks/update` are not read yet
+([mcp-hangar#2388](https://github.com/mcp-hangar/mcp-hangar/issues/2388)).
 
 `secretPatterns` names deterministic value-regex groups (no ML, no heuristics),
 shared with Hangar's output redactor -- what the redactor masks on the way out is

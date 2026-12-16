@@ -344,7 +344,7 @@ establish, all of the same form -- the absence of a record:
   policy governs was refused before the executor too, with
   `reason=input_responses_uninspected` and no `EgressPolicyEnforced`. Since
   2.42.0 the L7 rules read the answers, so such a retry is refused only by an
-  ordinary L7 deny at dispatch, which has this event. A retry whose
+  ordinary L7 deny at dispatch, which publishes `ToolCallRefused`. A retry whose
   `requestState` is not the caller's is answered `-32602` with only that line
   (`outcome=rejected`), and one the SDK's sealing check refuses never reaches
   the handler that writes it.

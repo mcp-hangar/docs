@@ -56,7 +56,7 @@ rejected before digest computation.
 
 | Type | Location | Purpose |
 | ------ | ---------- | --------- |
-| `IMutator` | `domain/contracts/mutator.py` | Protocol: `priority_hint`, `applies_to`, `mutate()`. Optional `inspects_input_responses`: `True` also hands it a SEP-2322 retry's `inputResponses`, which then go upstream as it returns them |
+| `IMutator` | `domain/contracts/mutator.py` | Protocol: `priority_hint`, `applies_to`, `mutate()`. Optional `inspects_input_responses`: `True` adds a pass over a SEP-2322 retry's `inputResponses`, with `part` set to `inputResponses` and the answers alone as the payload; they go upstream as it returns them |
 | `MutationContext` | `domain/contracts/mutator.py` | Input: method, direction, payload, correlation_id, and `part`: `arguments`, or `inputResponses` for a retry's answers |
 | `MutationResult` | `domain/contracts/mutator.py` | Output: payload, changed flag, audit_only flag |
 | `MutatorPipeline` | `application/services/mutator_pipeline.py` | Sorts by `(priority_hint, registration_index)`, executes sequentially |

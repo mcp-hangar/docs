@@ -1,6 +1,6 @@
 # 26 -- Hangar as the XBackend behind kube-agentic-networking
 
-<!-- verified-against: 2.40.0 -->
+<!-- verified-against: 2.42.0 -->
 
 > **Prerequisite:** [16 -- Front-Door Multi-Tenant](16-front-door-multi-tenant.md), [18 -- Per-Tenant Digest Pins](18-tenant-digest-pins.md)
 > **You will need:** MCP Hangar 2.40.0; [kube-agentic-networking](https://github.com/kubernetes-sigs/kube-agentic-networking) v0.2.0 with its reference controller built from the `v0.2.0` tag (commit `cff53a3`), because the tag's `k8s/deploy/deployment.yaml` pulls the controller image tagged `main`; Kubernetes 1.35 with Pod certificates and cluster trust bundles enabled, set up as the project's `dev/ci/setup-cluster.sh` does; an OIDC issuer that puts a `tenant_id` claim in its tokens
@@ -343,10 +343,13 @@ What the test saw from one pod, with an `echo` tool projected as well:
   ([mcp-hangar#688](https://github.com/mcp-hangar/mcp-hangar/issues/688)).
 - **API keys cannot use this front door.** They carry no tenant, so every
   key-authenticated caller saw zero tools.
-- **Latency.** On a laptop cluster, not a benchmark, the gateway hop cost about
-  0.6 ms and Hangar's front door about 26 to 33 ms per `tools/call` (p50, tracing
-  off; about 5 ms of it logging). It is not profiled yet
-  ([mcp-hangar#2311](https://github.com/mcp-hangar/mcp-hangar/issues/2311)).
+- **Latency.** On a laptop cluster with 2.40.0, not a benchmark, the gateway hop
+  cost about 0.6 ms and Hangar's front door about 26 to 33 ms per `tools/call`
+  (p50, tracing off; about 5 ms of it logging). That path has since been
+  profiled
+  ([mcp-hangar#2311](https://github.com/mcp-hangar/mcp-hangar/issues/2311)), and
+  its fixes shipped in 2.41.0 and 2.42.0. The cluster figure was not measured
+  again.
 
 ## Key Config Reference
 

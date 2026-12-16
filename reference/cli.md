@@ -574,6 +574,9 @@ the global `--config`
 | 1 | Drift: at least one pinned tool no longer matches (`--check` only) |
 | 2 | The question could not be answered — no such config, unreadable YAML, unknown `--server`, a server that never started, or (*since 2.42.0*) a tool that was skipped because its definition cannot be served. `--write` still writes the other pins first |
 
+When both apply, 2 wins over 1: a `--check` run that finds drift and also skips a
+tool or cannot reach a server exits 2.
+
 ### Examples
 
 ```bash

@@ -140,8 +140,8 @@ in place.
 | `match.host` | string | Upstream host: an FQDN (needs Cilium), or a literal IP/CIDR (works under any CNI). |
 | `tools.allow` / `tools.deny` / `tools.requireApproval` | list of globs | Tool-name globs. Precedence: **deny > requireApproval > allow > defaultAction**. |
 | `headers.allow` / `headers.deny` / `headers.requireApproval` | list | `Mcp-Param-*` header selectors; see [the policy language recipe](../cookbook/24-egress-policy-language.md). |
-| `arguments.deny.secretPatterns` | list | Named secret-pattern groups to reject (below). |
-| `arguments.deny.maxPayloadBytes` | integer | Reject tool-call argument payloads larger than this. |
+| `arguments.deny.secretPatterns` | list | Named secret-pattern groups to reject (below), in the arguments and in a SEP-2322 retry's `inputResponses`. |
+| `arguments.deny.maxPayloadBytes` | integer | Reject tool-call argument payloads larger than this. A retry's `inputResponses` count with its arguments. |
 
 ### `networkBackstop`
 

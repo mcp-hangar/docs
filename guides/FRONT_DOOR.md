@@ -283,6 +283,51 @@ mcp_servers:
 > `src/mcp_hangar/application/read_models/tool_projection.py`
 > (`ToolProjectionRegistry`).
 
+## A Tool Whose Definition Does Not Validate
+
+*Since 2.42.0.* When Hangar projects a server's catalogue it checks every
+upstream tool definition as a whole, with three gates: the definition must
+encode as UTF-8 JSON, validate as an MCP `Tool`, and hash to a digest. A lone
+surrogate in any field, a `description` that is not a string, or `icons` that is
+not a list fails one of them. Such a tool is withheld on its own and the
+server's other tools are served as before. Before 2.42.0 one such tool kept the
+whole server at its last good refresh, or failed `tools/list` for every caller.
+
+The check holds in every `digest_enforcement` mode, pinned or not, and covers
+the fields a `block` pin strips before serving (`title`, `annotations`,
+`execution`, `icons`, `_meta`). No configuration brings the tool back: fix the
+definition at the upstream, and the next refresh serves it.
+
+- **Flat front door.** The tool is absent from `tools/list`, and a call of it
+  answers `-32601`, as a drifted tool or a name that does not exist does.
+- **`hangar_call`.** The call is refused with `ToolDefinitionInvalidError`,
+  `Tool '<tool>' is withheld: its definition from the upstream could not be
+  validated`, gate reason `definition_invalid`. The `definition` gate runs after
+  `withdrawal` and before `digest_pin`, so on a ready server the call is refused
+  before an approval is asked for it. On a server that is not ready the verdict
+  on record is its last run's, so the check waits: the `deferred_definition`
+  gate runs it after the cold start, against the catalogue that start loaded.
+  Both are hidden refusals, like a withdrawal: the result carries the gate's own
+  message only, without the `Refused by MCP Hangar` line.
+- **Other listings.** `hangar_tools` leaves the tool out.
+  `hangar_details` names it under `withheld_tools` with the reason
+  `invalid_definition`, and the REST tool routes show it as
+  `withheld: "invalid_definition"`, in both cases with its name only, no
+  definition and no digest ([REST reference](../reference/rest-api.md#get-mcp-server-tools)).
+- **Log.** A `tool_definition_withheld` warning names the server, the tool and
+  the error type (`UnicodeEncodeError` for a lone surrogate, `ValidationError`
+  for a field that is not a valid `Tool`), once per change and never with the
+  definition text. A lone surrogate in a name is written as its `\ud800`
+  escape.
+
+`mcp-hangar pin` and the `init` smoke test skip only that tool and pin the
+others ([CLI reference](../reference/cli.md#pin)).
+
+> Source: `src/mcp_hangar/application/read_models/tool_projection.py`
+> (`definition_fault`, `build_from_tools`, `digest_fields`),
+> `src/mcp_hangar/server/tools/batch/executor.py`
+> (`_gate_definition`, `_gate_deferred_definition`).
+
 ## Header Exposure (`x-mcp-header`)
 
 SEP-2243 lets a tool annotate an `inputSchema` property with `x-mcp-header`. A

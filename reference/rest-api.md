@@ -358,7 +358,14 @@ when it has one, and `withheld`, with no `description` and no `inputSchema`:
   group that owns it, or `tool_projection.new_tools: withhold` is set and the
   pins do not admit it for every tenant. A tool pinned for some tenants only is
   shown withheld here too, because this route answers for no tenant. A
-  withdrawal for some tenants only is not marked.
+  withdrawal for some tenants only is not marked;
+- `"invalid_definition"` (2.42.0+): its upstream definition does not encode as
+  UTF-8 JSON, does not validate as an MCP `Tool`, or cannot be hashed. Such a
+  tool is listed as its `name` and `withheld` only, with no `digest` and no
+  `pinned_digest`, and a lone surrogate in the name is shown as its `\ud800`
+  escape. It is withheld in every `digest_enforcement` mode, pinned or not,
+  until the upstream sends a valid definition; see
+  [Front-Door Mode](../guides/FRONT_DOOR.md#a-tool-whose-definition-does-not-validate).
 
 Read `withheld` before `description` or `inputSchema`.
 
@@ -1002,9 +1009,10 @@ Lists all tools across all MCP servers (used by the supervisor to sync tool inve
 
 `input_schema` is the tool's input schema as a JSON object (since 2.28.0).
 `digest` and `pinned_digest` are as described there. A withheld tool carries
-`withheld` (`"digest_drift"`, or `"withdrawn"` since 2.34.2) and no
-`description` or `input_schema`, as on
-[Get MCP Server Tools](#get-mcp-server-tools). Only
+`withheld` (`"digest_drift"`, `"withdrawn"` since 2.34.2, or
+`"invalid_definition"` since 2.42.0) and no `description` or `input_schema`, as
+on [Get MCP Server Tools](#get-mcp-server-tools). An `"invalid_definition"`
+entry carries only `mcp_server_id`, `tool_name` and `withheld`. Only
 servers whose tools are known appear: a `cold` server without predefined tools
 contributes nothing until it has started.
 

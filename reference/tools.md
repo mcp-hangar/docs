@@ -409,7 +409,9 @@ List the tools available on a MCP server or group. Tool access filtering (allow_
 that served the listing; it is absent when none is. Under `digest_enforcement: warn` or `audit` a tool that drifted
 is listed and the two digests differ. Under `block` a drifted tool is not listed at all: a call of it is refused,
 and listing it would hand the model the drifted description. [`hangar_details`](#hangar_details) names it under
-`withheld_tools`.
+`withheld_tools`. *Since 2.42.0* a tool whose upstream definition does not validate is not listed either, in every
+enforcement mode, and `hangar_details` names it the same way
+([why](../guides/FRONT_DOOR.md#a-tool-whose-definition-does-not-validate)).
 
 For a group, the response carries `group: true` in place of `predefined`. *Since 2.34.1* it lists a tool only when
 every member a call from this caller may be routed to allows it (the member the caller is pinned to alone,
@@ -462,7 +464,7 @@ For a MCP server:
 | `provenance` | `str` | How the server was registered: `human` (configuration, REST API or CLI) or `discovery` (a discovery source) |
 | `alive` | `bool` | Whether the MCP server process is running |
 | `tools` | `list[object]` | Tool list with schemas, filtered by the tool access policy |
-| `withheld_tools` | `list[object]` | Present only when a tool is withheld: each tool left out of `tools` and `hangar_tools` because it drifted from a pin under `digest_enforcement: block`, with `name`, `reason` (`digest_drift`), `digest` and `pinned_digest`, and never its description. Re-pinning (`mcp-hangar pin --write`) returns it |
+| `withheld_tools` | `list[object]` | Present only when a tool is withheld: each tool left out of `tools` and `hangar_tools`, never with its description. A tool that drifted from a pin under `digest_enforcement: block` has `name`, `reason` (`digest_drift`), `digest` and `pinned_digest`; re-pinning (`mcp-hangar pin --write`) returns it. *Since 2.42.0* a tool whose upstream definition does not validate has `name` and `reason` (`invalid_definition`) only, with no digest; only a valid definition from the upstream returns it |
 | `health` | `object` | Health tracking: `consecutive_failures`, `total_invocations`, `total_failures`, `success_rate`, `can_retry`, `last_success_ago` and `last_failure_ago` (seconds, or `null`) |
 | `idle_time` | `float \| None` | Seconds since last use |
 | `meta` | `object` | MCP Server metadata, such as `init_result`, `tools_count` and `started_at` |
@@ -959,6 +961,12 @@ A tool name is checked at validation only on a server whose tool list is already
 that declares its tools in the configuration. There, an unknown tool is the validation error
 `Tool '<tool>' not found in mcp_server '<id>'`. On a group, or a cold server with no declared tools, the batch runs
 and that call alone fails with `error_type: "ToolNotFoundError"` and `error` `Tool not found: <tool>`.
+
+*Since 2.42.0* a call of a tool whose upstream definition does not validate fails on its own, with
+`error_type: "ToolDefinitionInvalidError"` and `error` `Tool '<tool>' is withheld: its definition from the upstream
+could not be validated` (gate reason `definition_invalid`), before an approval is asked on a ready server and after
+the cold start on any other. See
+[Front-Door Mode](../guides/FRONT_DOOR.md#a-tool-whose-definition-does-not-validate).
 
 A call the caller may not make fails on its own, with `error_type: "AuthorizationDenied"` and `error` `Not authorized to invoke tool '<tool>': tool:invoke permission required`; the rest of the batch runs. A tool error the upstream reports, as a JSON-RPC error or an `isError` result, has `error_type: "ToolInvocationError"` and an `error` starting `tool_error:`.
 

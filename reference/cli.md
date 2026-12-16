@@ -572,7 +572,10 @@ the global `--config`
 | ------ | --------- |
 | 0 | The pins and the servers agree, or the write succeeded |
 | 1 | Drift: at least one pinned tool no longer matches (`--check` only) |
-| 2 | The question could not be answered — no such config, unreadable YAML, unknown `--server`, or a server that never started |
+| 2 | The question could not be answered — no such config, unreadable YAML, unknown `--server`, a server that never started, or (*since 2.42.0*) a tool that was skipped because its definition cannot be served. `--write` still writes the other pins first |
+
+When both apply, 2 wins over 1: a `--check` run that finds drift and also skips a
+tool or cannot reach a server exits 2.
 
 ### Examples
 
@@ -633,6 +636,17 @@ mcp-hangar pin --check --json
   group made every `pin` run exit 2.
 - A tool that is served but not pinned is not drift — `pins` is a subset by
   design. A pinned tool that is no longer served **is**.
+- *Since 2.42.0* a tool whose definition the gateway cannot serve (it does not
+  encode as UTF-8 JSON, validate as an MCP `Tool` or hash; see
+  [Front-Door Mode](../guides/FRONT_DOOR.md#a-tool-whose-definition-does-not-validate))
+  is skipped alone. The server's other tools are digested and pinned, a pin the
+  skipped tool already has is kept, and `--check` does not report it as no
+  longer served. Each one prints as
+  `skipped <server>.<tool>: its definition cannot be served (<error type>)`,
+  never with its definition, also under `--quiet`; `--json` adds
+  `"skipped": {"<server>": {"<tool>": "<error type>"}}`. `pin` then exits 2.
+  The `init` smoke test skips such a tool the same way. Before 2.42.0 one such
+  tool failed the whole server.
 
 ---
 

@@ -147,7 +147,7 @@ unchanged today. Read once, pin by digest.
 | Core image (`ghcr.io/mcp-hangar/mcp-hangar`) | `2.42.0` | `sha256:43651be574e8c662651c726026efc7e60f1ca8d107eb66fa6a133549e9940a42` | ✅ |
 | Operator image (`ghcr.io/mcp-hangar/mcp-hangar-operator`) | `0.17.42` | `sha256:5671678977a47e77ffa695442e4873e46070a159399745cec0ea0918862faced` | ✅ |
 | Chart `charts/mcp-hangar` (appVersion `2.42.0`) | `0.15.74` | `sha256:401b9b6b833db3fa63d4aaebe93f9420d532194d64da31fc3a17cd2b60d92c47` | ✅ |
-| Chart `charts/mcp-hangar-operator` (appVersion `0.17.41`) | `0.12.57` | `sha256:4f1ccf31fc905ef7ab8a62a7d934a26a8f273074dd9d81920cec1990e064b1cc` | ✅ |
+| Chart `charts/mcp-hangar-operator` (appVersion `0.17.42`) | `0.12.58` | `sha256:ae22c0187761eaa6e0a3a4cd41343a4e63063a409b39a5111904b99ffd332816` | ✅ |
 <!-- END generated: released-artifacts -->
 
 ### Chart release history
@@ -259,6 +259,7 @@ the compatibility matrix above names only the newest chart per core minor.
 
 | Chart version | appVersion | kubeVersion |
 | --- | --- | --- |
+| `0.12.58` | `0.17.42` | `>=1.30.0-0` |
 | `0.12.57` | `0.17.41` | `>=1.30.0-0` |
 | `0.12.56` | `0.17.40` | `>=1.30.0-0` |
 | `0.12.55` | `0.17.39` | `>=1.30.0-0` |

@@ -599,6 +599,18 @@ server. The REST tool routes show such a tool as its name and digests with
 Since 2.34.2 `new_tools: withhold` beside pins declared on a group withholds
 too, whether the call names the group or a member.
 
+**A definition that does not validate.** *Since 2.42.0* a tool whose upstream
+definition does not encode as UTF-8 JSON, validate as an MCP `Tool` or hash to
+a digest is withheld whatever this block says: in every `digest_enforcement`
+mode, pinned or not, and also for a malformed field a `block` pin strips before
+serving. A call of it is refused with `ToolDefinitionInvalidError`, gate reason
+`definition_invalid`. A `tool_definition_withheld` warning names the server,
+the tool and the error type once per change, never the definition text. No key
+here brings the tool back; fix the definition at the upstream. `mcp-hangar pin
+--write` skips only that tool and keeps any pin it already has. See
+[Front-Door Mode](../guides/FRONT_DOOR.md#a-tool-whose-definition-does-not-validate)
+and the [2.42.0 upgrade note](../upgrade.md#a-tool-whose-definition-does-not-validate-is-withheld-including-fields-a-pin-does-not-serve).
+
 Pins are independent per MCP server, and resolution is narrowest first: a pin
 declared for the calling tenant wins over one declared for all tenants.
 

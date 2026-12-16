@@ -1,5 +1,21 @@
 # Changelog
 
+## [1.2.88](https://github.com/mcp-hangar/docs/compare/v1.2.87...v1.2.88) (2026-12-16)
+
+
+### Changed
+
+* **architecture:** adr-032 -- configuration is one typed model, and 3.0.0 refuses what it cannot read ([#702](https://github.com/mcp-hangar/docs/issues/702)) ([12b1e9a](https://github.com/mcp-hangar/docs/commit/12b1e9ab6691acada1f7823073d6375cb8ea4dc7))
+* **architecture:** adr-033 -- a pin tells a structural change from a description change ([#704](https://github.com/mcp-hangar/docs/issues/704)) ([44f15b5](https://github.com/mcp-hangar/docs/commit/44f15b51d469d31045b87b18b941eda82ad1d38f))
+* **architecture:** adr-034 -- hangar terminates the caller's token and presents its own credential upstream ([#705](https://github.com/mcp-hangar/docs/issues/705)) ([91cbebc](https://github.com/mcp-hangar/docs/commit/91cbebc165b38535670bb69751b28ac95a7fe5cb))
+* **guides:** bring over upgrade notes for the latest release ([03b2f38](https://github.com/mcp-hangar/docs/commit/03b2f387e946063895f1e49b08a631ca71eb0e6a))
+* **guides:** say that L7 rules and payload_size read a retry's inputResponses ([1b9fc7a](https://github.com/mcp-hangar/docs/commit/1b9fc7a0ad5792da816166da7ed5cc870a2607d6))
+* **guides:** use the chart's gateway-only networkpolicy in the xbackend recipe ([4033f11](https://github.com/mcp-hangar/docs/commit/4033f11e4915416f392c2b1dc2a67f60a9660b32))
+* **reference:** document the invalid_definition withheld reason and the definition gates ([2ef2288](https://github.com/mcp-hangar/docs/commit/2ef2288b66ca4a44c3ee7844cc97d94a8e2228c2))
+* **reference:** regenerate the conformance pass table from core's run on main ([8dbc98f](https://github.com/mcp-hangar/docs/commit/8dbc98fc8b1184844283eeb609f13aafa81c0ecd))
+* **reference:** regenerate the released-artifacts matrix from GHCR ([5de06a7](https://github.com/mcp-hangar/docs/commit/5de06a76120d9c04b4e19d527d324b98ec4ede38))
+* **repo:** use one MCP gateway tagline across docs index and overview ([09f189c](https://github.com/mcp-hangar/docs/commit/09f189ca92971168505b458b5cc45a1e19ba6e99))
+
 ## [1.2.87](https://github.com/mcp-hangar/docs/compare/v1.2.86...v1.2.87) (2026-12-12)
 
 

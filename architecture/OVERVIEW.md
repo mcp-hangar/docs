@@ -4,7 +4,7 @@
 
 ## Overview
 
-MCP Hangar is the **Kubernetes-native policy enforcement plane for MCP**. Every
+MCP Hangar is **the MCP gateway that pins every tool, holds risky calls for approval, and enforces egress policy**. Every
 tool call an agent makes runs through one deterministic allow/deny path before it
 reaches an upstream MCP server. Enforcement is rule-based and deterministic —
 there are no anomaly scores and no baseline to train. MCP Hangar is MIT-licensed

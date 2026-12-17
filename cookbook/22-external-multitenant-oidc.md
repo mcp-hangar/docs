@@ -109,13 +109,12 @@ export KC_BOOTSTRAP_ADMIN_PASSWORD=dev-only-change-me   # local throwaway, not f
 docker run --rm --name keycloak -p 8080:8080 \
   -e KC_BOOTSTRAP_ADMIN_USERNAME \
   -e KC_BOOTSTRAP_ADMIN_PASSWORD \
-  quay.io/keycloak/keycloak:26.0 start-dev
+  quay.io/keycloak/keycloak:26.8.3 start-dev
 ```
 
-Then create a **test-only** realm `hangar-dev`, two confidential clients, and two
-users -- one per tenant -- with a protocol mapper that puts a hardcoded
-`tenant_id` claim into each user's access token. Using the admin CLI baked into
-the image:
+Then create a **test-only** realm `hangar-dev`, an audience client scope, two
+confidential clients, and two users -- one per tenant. Using the admin CLI baked
+into the image:
 
 ```bash
 KC=http://localhost:8080
@@ -129,42 +128,84 @@ docker exec -i keycloak /opt/keycloak/bin/kcadm.sh config credentials \
 docker exec -i keycloak /opt/keycloak/bin/kcadm.sh create realms \
   -s realm=hangar-dev -s enabled=true -s accessTokenLifespan=300
 
-# One confidential client per tenant (direct-grant enabled for the demo).
+# Client scope that sets aud to the resource Hangar enforces. Create it before
+# the clients: a client that names a scope that does not exist yet drops it.
+docker exec -i keycloak /opt/keycloak/bin/kcadm.sh create client-scopes -r hangar-dev -f - <<'JSON'
+{"name": "hangar-audience", "protocol": "openid-connect",
+ "protocolMappers": [{"name": "audience", "protocol": "openid-connect",
+   "protocolMapper": "oidc-audience-mapper",
+   "config": {"included.custom.audience": "http://localhost:8000",
+              "access.token.claim": "true"}}]}
+JSON
+
+# One confidential client per tenant (direct-grant enabled for the demo), with
+# hardcoded tenant_id and groups claims.
 for T in acme globex; do
-  docker exec -i keycloak /opt/keycloak/bin/kcadm.sh create clients -r hangar-dev \
-    -s clientId="agent-$T" -s enabled=true -s publicClient=false \
-    -s directAccessGrantsEnabled=true \
-    -s 'defaultClientScopes=["hangar-audience"]'
+  docker exec -i keycloak /opt/keycloak/bin/kcadm.sh create clients -r hangar-dev -f - <<JSON
+{"clientId": "agent-$T", "enabled": true, "publicClient": false,
+ "directAccessGrantsEnabled": true,
+ "defaultClientScopes": ["basic", "hangar-audience"],
+ "protocolMappers": [
+   {"name": "tenant_id", "protocol": "openid-connect",
+    "protocolMapper": "oidc-hardcoded-claim-mapper",
+    "config": {"claim.name": "tenant_id", "claim.value": "tenant:$T",
+               "jsonType.label": "String", "access.token.claim": "true"}},
+   {"name": "groups", "protocol": "openid-connect",
+    "protocolMapper": "oidc-hardcoded-claim-mapper",
+    "config": {"claim.name": "groups", "claim.value": "[\"agents\"]",
+               "jsonType.label": "JSON", "access.token.claim": "true"}}]}
+JSON
 done
 ```
 
-Two things make the tokens usable by Hangar:
+Four things make the tokens usable by Hangar:
 
-1. **The `tenant_id` claim.** Add a hardcoded-claim protocol mapper to each
-   client (`tenant:acme` for the acme client, `tenant:globex` for the globex
-   client) so every access token carries `tenant_id`. Hangar reads this into
+1. **The `sub` claim.** Keycloak adds `sub` through its `basic` client scope.
+   `defaultClientScopes` replaces the realm defaults, so the list names `basic`
+   explicitly. Hangar refuses a token without `sub`.
+
+1. **The `tenant_id` claim.** A hardcoded-claim protocol mapper on each client
+   (`tenant:acme` for the acme client, `tenant:globex` for the globex client)
+   puts `tenant_id` in every access token. Hangar reads this into
    `CallerIdentity.tenant_id`; it never trusts a client-supplied tenant.
 
-1. **The `aud` claim.** Add an audience mapper (client scope `hangar-audience`
-   above) that sets `aud` to `http://localhost:8000` -- the same value as
+1. **The `aud` claim.** The audience mapper in the `hangar-audience` client
+   scope sets `aud` to `http://localhost:8000` -- the same value as
    `auth.oidc.resource_uri`. A token minted for any other audience is rejected.
 
-1. **The `groups` claim.** Add a mapper that puts `agents` into a `groups`
-   claim on both clients, so the `role_assignments` entry above grants them
-   `service-account`.
+1. **The `groups` claim.** A second hardcoded-claim mapper puts `agents` into a
+   `groups` claim on both clients, so the `role_assignments` entry above grants
+   them `service-account`.
 
-Create the two demo users (throwaway passwords, test realm only):
+Create the two demo users (throwaway passwords, test realm only). Keycloak's
+user profile requires an email, a first name, and a last name; a user without
+them is refused a token with `Account is not fully set up`:
 
 ```bash
 docker exec -i keycloak /opt/keycloak/bin/kcadm.sh create users -r hangar-dev \
-  -s username=acme-agent -s enabled=true
+  -s username=acme-agent -s enabled=true \
+  -s email=acme-agent@example.com -s emailVerified=true \
+  -s firstName=Acme -s lastName=Agent
 docker exec -i keycloak /opt/keycloak/bin/kcadm.sh set-password -r hangar-dev \
   --username acme-agent --new-password dev-only-acme
 
 docker exec -i keycloak /opt/keycloak/bin/kcadm.sh create users -r hangar-dev \
-  -s username=globex-agent -s enabled=true
+  -s username=globex-agent -s enabled=true \
+  -s email=globex-agent@example.com -s emailVerified=true \
+  -s firstName=Globex -s lastName=Agent
 docker exec -i keycloak /opt/keycloak/bin/kcadm.sh set-password -r hangar-dev \
   --username globex-agent --new-password dev-only-globex
+```
+
+Read the client secrets Keycloak generated; the token step below uses them:
+
+```bash
+secret() {
+  docker exec -i keycloak /opt/keycloak/bin/kcadm.sh get clients -r hangar-dev \
+    -q clientId="agent-$1" --fields secret --format csv --noquotes
+}
+ACME_CLIENT_SECRET=$(secret acme)
+GLOBEX_CLIENT_SECRET=$(secret globex)
 ```
 
 ## Try It
@@ -220,7 +261,7 @@ docker exec -i keycloak /opt/keycloak/bin/kcadm.sh set-password -r hangar-dev \
 1. Get a token for each tenant
 
    Use Keycloak's direct-grant endpoint (demo shortcut; a real agent would run
-   the standard OAuth flow). Substitute each client's secret:
+   the standard OAuth flow) with the client secrets read above:
 
    ```bash
    token() {

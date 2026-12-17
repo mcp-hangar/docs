@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.2.89](https://github.com/mcp-hangar/docs/compare/v1.2.88...v1.2.89) (2026-12-17)
+
+
+### Changed
+
+* **guides:** run the external OIDC recipe on Keycloak 26.8.3 ([7134bca](https://github.com/mcp-hangar/docs/commit/7134bca5892d98d79c63abb80b2581b3d8a37d35)), refs [#713](https://github.com/mcp-hangar/docs/issues/713)
+* **reference:** regenerate the released-artifacts matrix from GHCR ([4978fd6](https://github.com/mcp-hangar/docs/commit/4978fd65d646cf9f3968639addda5db8d708a89d))
+
 ## [1.2.88](https://github.com/mcp-hangar/docs/compare/v1.2.87...v1.2.88) (2026-12-16)
 
 

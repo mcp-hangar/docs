@@ -774,7 +774,8 @@ processor in front of Langfuse.
 
 ### Structured Logging
 
-MCP Hangar uses structlog for structured JSON logging:
+MCP Hangar uses structlog for structured JSON logging. This `DEBUG` line
+closes a batch:
 
 ```json
 {
@@ -785,7 +786,7 @@ MCP Hangar uses structlog for structured JSON logging:
   "cancelled": 0,
   "elapsed_ms": 31.86,
   "event": "batch_completed",
-  "level": "info",
+  "level": "debug",
   "logger": "mcp_hangar.server.tools.batch.executor",
   "timestamp": "2026-10-04T18:13:55.558790Z",
   "service": "mcp-hangar",
@@ -793,6 +794,14 @@ MCP Hangar uses structlog for structured JSON logging:
   "span_id": "bb0058b16848f4e0"
 }
 ```
+
+At the default `INFO` level a successful front-door `tools/call` writes three
+lines: the `AuthenticationSucceeded` and `AuthorizationGranted` `domain_event`
+lines, and `front_door_tool_call` with the tool, the outcome, the principal,
+the tenant and `duration_ms`. Every front-door call runs as a batch of one, so
+`batch_completed` and the `BatchInvocationRequested`, `BatchCallCompleted` and
+`BatchInvocationCompleted` events are logged at `DEBUG`, for a multi-call
+`hangar_call` too. A failed call still writes its `WARNING` line.
 
 ### Configuration
 

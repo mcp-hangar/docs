@@ -29,8 +29,8 @@ Paths are `file:function` under `src/mcp_hangar/` in the core repository. "Test"
 ## 2. The aggregate's reading of the answer
 
 - **Where:** `domain/model/mcp_server.py:McpServer.invoke_tool`.
-- **Reads:** the JSON-RPC response. An `error` member becomes a `ToolInvocationError` (`tool_error: <message>`, with the JSON-RPC code in `details`). A `result` with `isError: true` is a failure too: the text of its content blocks becomes the message and the `ToolInvocationFailed` event's `error_message`, and the whole result is kept in `details.result` (since #1900). A `result` otherwise is a success.
-- **Writes:** `ToolInvocationCompleted(result_size_bytes=len(str(result)))` or `ToolInvocationFailed`; the success result is returned as received.
+- **Reads:** the JSON-RPC response. An `error` member becomes a `ToolInvocationError` (`tool_error: <message>`, with the JSON-RPC code in `details`). A `result` with `isError: true` is a failure too: the text of its content blocks becomes the message and the `ToolInvocationFailed` event's `error_message`, and the whole result is kept in `details.result` (since #1900). A `result` with `resultType: "input_required"` is an answer that is not a success either: since 2.42.1 the event's `outcome` is `input_required`. A `result` otherwise is a success.
+- **Writes:** `ToolInvocationCompleted(result_size_bytes=len(str(result)))`, with its `outcome` since 2.42.1, or `ToolInvocationFailed`; a result that is not a failure is returned as received.
 - **Test:** the `is_error` and `rpc_error` canary tools (`tests/integration/_canary_upstream.py`, `_canary_harness.py`); `tests/integration/test_an_upstreams_failure_envelopes_reach_the_caller_unchanged.py`.
 
 ## 3. Response mutators

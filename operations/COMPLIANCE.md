@@ -23,7 +23,15 @@ handler that forwards `ToolInvocationCompleted`, `ToolInvocationFailed`,
 This handler runs independently of the OTLP audit exporter. The records are
 typed `ToolInvocationCompleted`, `ToolInvocationFailed`, `ToolInvocationDenied`
 (a call a gate refused before it reached the upstream: tool access, approval,
-digest pin, L7), and `ProviderStateChanged`.
+digest pin, L7), `ToolInvocationInputRequired` (since 2.42.1), and
+`ProviderStateChanged`.
+
+A `ToolInvocationInputRequired` record is a call the upstream answered with a
+request for input, a SEP-2322 `InputRequiredResult`, instead of the tool's
+result: not a completed call, and not a failed one. The retry that carries the
+answers gets its own record. Before 2.42.1 such a call was written as
+`ToolInvocationCompleted`. Add the new type to a SIEM rule that lists the event
+types it accepts.
 
 Compliance exporters ship in the main `mcp_hangar` package; no separate module
 or license key is required.
@@ -84,7 +92,8 @@ CEF:0|MCP Hangar|MCP Hangar|2.34.2|101|Tool Invocation Completed|1|rt=1792940002
 CEF:0|MCP Hangar|MCP Hangar|2.34.2|202|Provider State Changed|3|rt=1792940002270 dvchost=mcp-hangar act=ProviderStateChanged cs1=math cs1Label=ProviderID msg=cold -> ready
 ```
 
-Signature IDs: `101` completed, `102` failed, `103` denied, `202` state change.
+Signature IDs: `101` completed, `102` failed, `103` denied, `104` input required
+(since 2.42.1), `202` state change.
 The device-version field is the running release. A CEF state-change record
 carries the transition in `msg` (`cold -> ready`). Before 2.27.3 the device
 version was a fixed `0.15.0` and a CEF state change named only the server.
@@ -118,8 +127,8 @@ under [Exported fields](#exported-fields).
 <132>1 2026-10-25T14:53:22.271090Z gateway-host mcp-hangar 21649 202 [mcp@49152 provider="math" fromState="cold" toState="ready"] Provider math state changed from cold to ready
 ```
 
-Facility `local0`; severity informational for a completed call, error for a
-failed one, warning for a refusal or a state change. HOSTNAME is the gateway's
+Facility `local0`; severity informational for a completed call and for one
+that asks for input, error for a failed one, warning for a refusal or a state change. HOSTNAME is the gateway's
 host name, PROCID its process id, and MSGID the CEF signature ID. Suitable for
 rsyslog, syslog-ng, and Fluentd syslog inputs.
 
@@ -153,7 +162,7 @@ omitted.
 | MCP server the caller named | `provider_id` | `cs1` | `src` | `provider` |
 | Server the call was routed to (a group's member) | `route_backend` | `flexString1` | `routeBackend` | `routeBackend` |
 | Tool name | `tool_name` | `cs5` | `action` | `tool` |
-| Outcome: `success`, `error`, `denied` | `status` | `act` (event type) | event ID | `status` |
+| Outcome: `success`, `error`, `denied`, `input_required` (since 2.42.1) | `status` | `act` (event type) | event ID | `status` |
 | Call duration (ms) | `duration_ms` | `cn1` | `duration` | `duration` |
 | Caller principal | `user_id` | `suser` | `usrName` | `user` |
 | Role that authorized the call | `caller_roles` | `spriv` | `role` | `roles` |

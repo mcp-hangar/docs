@@ -67,8 +67,8 @@ Since 2.41.0, three metrics carry a trace exemplar, so a latency spike or an err
 
 | Metric | Exemplar on |
 | --- | --- |
-| `mcp_hangar_tool_call_duration_seconds` | The histogram bucket the call fell into. Successful calls only: a failed call is not observed in this histogram. |
-| `mcp_hangar_tool_calls_total` | The `success` or `error` series of the server and tool. |
+| `mcp_hangar_tool_call_duration_seconds` | The histogram bucket the call fell into. A failed call is not observed in this histogram. |
+| `mcp_hangar_tool_calls_total` | The `success`, `error` or, since 2.42.1, `input_required` series of the server and tool. |
 | `mcp_hangar_tool_call_errors_total` | The series of the call's `error_type`. |
 
 The exemplar has two labels, `trace_id` and `span_id`. They are never metric labels, so they add no series.
@@ -412,7 +412,7 @@ Three consequences for reading Hangar's traces:
 
 ## Missing audit records
 
-An OTLP audit record (scope `mcp_hangar.audit`, `mcp.event.name=tool_invocation`) is written for an invoked tool, with `mcp.tool.status` `success` or `error`. Since 2.24.0, a call that a gate or an L7 policy refused gets one too, with `mcp.tool.status=denied` and `hangar.gate.name` and `hangar.gate.reason` (or the `hangar.l7.*` fields). A gate that broke and an L7 evaluator failure write none. If records are missing:
+An OTLP audit record (scope `mcp_hangar.audit`, `mcp.event.name=tool_invocation`) is written for an invoked tool, with `mcp.tool.status` `success`, `error` or, since 2.42.1, `input_required` when the upstream asked for input. Since 2.24.0, a call that a gate or an L7 policy refused gets one too, with `mcp.tool.status=denied` and `hangar.gate.name` and `hangar.gate.reason` (or the `hangar.l7.*` fields). A gate that broke and an L7 evaluator failure write none. If records are missing:
 
 - Check that audit export is on. It needs an OTLP endpoint set explicitly, in `OTEL_EXPORTER_OTLP_ENDPOINT` or `observability.tracing.otlp_endpoint`. `MCP_AUDIT_EXPORT_ENABLED=false` turns it off.
 - Check `mcp_hangar_otlp_audit_export_failures_total` and the `audit_log_export_initialized` log line.

@@ -11,6 +11,13 @@
 # `release.yml` sends no such event, and the one workflow here that claimed to
 # listen for it (`sync-release-matrix`) never fired once in its lifetime.
 #
+# While the sync PR is open its branch belongs to whoever is editing it: the
+# re-read pages for the release go on it too. `create-pull-request` rebuilds the
+# branch from `main` and force-pushes, which dropped such commits on #726. So an
+# open PR is only ever added to: nothing when its branch has every released
+# section, otherwise one commit with the missing ones and a plain push. If
+# someone pushes in between, that push is refused and the next run retries.
+#
 # The upgrade-coverage gate in `check_freshness.py` is the backstop: if this
 # workflow stops delivering, the docs build fails on the next release rather
 # than going quietly stale.
@@ -33,6 +40,7 @@ permissions:
 
 env:
   RELEASE_BOT_APP_ID: ${{ secrets.RELEASE_BOT_APP_ID }}
+  SYNC_BRANCH: chore/sync-upgrade-guide
 
 jobs:
   sync:
@@ -66,15 +74,52 @@ jobs:
         with:
           python-version: "3.11"
 
+      # A fork can have a branch of the same name; its PR is not ours.
+      - name: Look for an open sync PR
+        id: open-pr
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          number=$(gh pr list --repo "${GITHUB_REPOSITORY}" --head "${SYNC_BRANCH}" --state open \
+            --json number,isCrossRepository --jq 'map(select(.isCrossRepository | not)) | .[0].number // empty')
+          echo "number=${number}" >> "${GITHUB_OUTPUT}"
+          echo "Open sync PR: ${number:-none}"
+
+      # Credentials persist here, unlike above: the next step pushes with plain
+      # git, and `create-pull-request` does not run when this checkout does.
+      - uses: actions/checkout@v7
+        if: steps.open-pr.outputs.number != ''
+        with:
+          ref: ${{ env.SYNC_BRANCH }}
+          path: open-pr
+          token: ${{ steps.app-token.outputs.token || secrets.GITHUB_TOKEN }}
+
+      # `--check` also exits 1 on a bad path; the second call then fails the step.
+      - name: Add to the open PR only what its branch is missing
+        if: steps.open-pr.outputs.number != ''
+        run: |
+          if python docs/scripts/sync_upgrade_guide.py --docs open-pr --source source --check; then
+            echo "The open PR has every released section; leaving its branch alone."
+            exit 0
+          fi
+          python docs/scripts/sync_upgrade_guide.py --docs open-pr --source source
+          cd open-pr
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "docs(guides): bring over upgrade notes for the latest release" -- upgrade.md
+          git push origin "HEAD:refs/heads/${SYNC_BRANCH}"
+
       - name: Bring over any released section this repo is missing
+        if: steps.open-pr.outputs.number == ''
         run: python docs/scripts/sync_upgrade_guide.py --docs docs --source source
 
       - name: Open PR on drift
+        if: steps.open-pr.outputs.number == ''
         uses: peter-evans/create-pull-request@v8
         with:
           token: ${{ steps.app-token.outputs.token || secrets.GITHUB_TOKEN }}
           path: docs
-          branch: chore/sync-upgrade-guide
+          branch: ${{ env.SYNC_BRANCH }}
           delete-branch: true
           commit-message: "docs(guides): bring over upgrade notes for the latest release"
           title: "docs(guides): bring over upgrade notes for the latest release"
@@ -90,7 +135,8 @@ jobs:
 
             The sync only **prepends** sections this repo does not already have.
             Nothing existing is rewritten, including a section edited here after
-            it was synced.
+            it was synced. While this PR is open, a later run only adds a commit
+            with a section the branch lacks, so edits made here stay.
 
             **Read the prose before merging.** These notes were written per-PR
             against the product, and drafts written against different PRs can
@@ -98,6 +144,5 @@ jobs:
 
             If `validate` fails here on a key a note tells you to delete, the
             note's fence is missing its `<!-- config-check: skip -->` marker.
-            Fix that in the product's `upgrade.d/` fragment rather than here --
-            this branch is regenerated, and the next release removing a key
-            would fail the same way.
+            Fix that in the product's `upgrade.d/` fragment as well as here: the
+            sync copies a released section once and does not update it.

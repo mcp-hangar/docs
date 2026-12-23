@@ -73,7 +73,7 @@ changelog.md      Written by release-please
 - Body: `## Why` and `## How tested`, each with a prose sentence. A section that holds only a code block counts as empty.
 - No changelog fragment here; the `pr-body` check is the gate. Squash-merge. Update a branch by merging `origin/main`, never by rebasing a pushed branch.
 - An agent prepares the merge of a green PR, releases included, and the owner runs it; the classifier refuses `gh pr merge` from an agent. A PR refreshed by a bot force-push (release-please, the sync workflows) shows no checks until it is closed and reopened.
-- After a core minor, merge the `chore/sync-upgrade-guide` PR first, with the re-read pages and their tokens on it; other open PRs then need `gh pr update-branch`.
+- After a core minor, merge the `chore/sync-upgrade-guide` PR first, with the re-read pages and their tokens on it (the daily sync leaves commits there alone); other open PRs then need `gh pr update-branch`.
 
 ## ADRs
 
@@ -88,7 +88,7 @@ changelog.md      Written by release-please
 | `config-published.yml` | nightly and on PRs touching a page: every whole `config.yaml` block through the published wheel's `config check`, the `flat` steps, the quickstart's `init` and `add` steps, and every quoted front-door refusal (`scripts/check_config_published.py`) |
 | `domain-lint.yml` | wording and domain checks |
 | `branch-name.yml`, `pr-title.yml`, `pr-body.yml` | shared reusables from `mcp-hangar/.github` |
-| `sync-upgrade-guide.yml` | daily and on dispatch: bring over a released upgrade section this repo is missing, open a PR on `chore/sync-upgrade-guide` |
+| `sync-upgrade-guide.yml` | daily and on dispatch: bring over a released upgrade section this repo is missing, open a PR on `chore/sync-upgrade-guide`; while that PR is open, only add a missing section to its branch, without force |
 | `sync-release-matrix.yml` | daily and on dispatch: regenerate the released-artifacts table from GHCR, open a PR |
 | `sync-conformance.yml` | daily and on dispatch: copy the newest conformance pass table core published from `main` into `reference/conformance.md`, open a PR; a dry run on PRs that touch it |
 | `release-please.yml` | release PR and GitHub release |

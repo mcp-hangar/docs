@@ -87,7 +87,7 @@ mcp_servers:
     args: [/home/you/project/mcp-hangar/examples/rugpull/server.py]
     tool_projection:
       pins:
-        echo: 2970199253016cbcebf2d4b43d194f2cdd4c28a8517381ae8a81aecc5edff245
+        echo: 9dfbdb2b090ed07a9b41c227a9bc9a62332687c7a1f67bda316e044000f9ae0e
       upstream: stdio:python:c0febcf3c496d3ee
       flat: [echo]
 tool_access:
@@ -112,7 +112,8 @@ Four settings are doing the work:
   tool it does not list cannot be called through Hangar at all.
 - `tool_projection.pins` — the SHA-256 of each tool's name, description and
   schemas, as they were when `init` started the server. This is what "changed
-  underneath you" is measured against.
+  underneath you" is measured against. The digests on this page
+  come from 2.43.0; a release with another MCP SDK can compute different ones.
 - `auth.stdio.principal` — who the caller is. A stdio server is not listening on
   anything, so the process that spawned it (your client, run by you) is the
   trust boundary. Nothing is checked; the declaration is what makes per-caller
@@ -193,8 +194,8 @@ and that is enough, because the description is what steers the model.
 ```bash
 $ mcp-hangar pin --check
 drift demo.echo
-  pinned:   2970199253016cbcebf2d4b43d194f2cdd4c28a8517381ae8a81aecc5edff245
-  serving:  cac088cafdfe089cce3a7bd29ad6882124dd566ccbf7a2168b11a05a2bb5383a
+  pinned:   9dfbdb2b090ed07a9b41c227a9bc9a62332687c7a1f67bda316e044000f9ae0e
+  serving:  279baf56fd196d4cf5548e76cb98f691474b8cd367debdd5a215e1738b5ee71d
 ```
 
 Exit code 1, so this belongs in a pre-commit hook or CI:

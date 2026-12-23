@@ -564,7 +564,7 @@ mcp_servers:
 | `tool_projection.tenant_overrides.<tenant>.pins` | `dict[str, str]` | `{}` | The same, for one tenant; takes precedence over `tool_projection.pins` |
 | `tool_projection.upstream` | `str` | -- | The upstream identity the pins were taken from, as `mcp-hangar pin --write` writes it (2.28.0+). The pins hold only while the server points at that upstream; a different one is a mismatch whatever its tools say |
 | `tool_projection.new_tools` | `str` | `allow` | `withhold` or `allow` (2.28.0+). With `withhold`, on a scope that has pins, a tool the pins do not admit is withheld and a call of it is refused as withdrawn. A server with no pins has no baseline and withholds nothing. See below |
-| `tool_projection.withdrawn` | `list[str]` | `[]` | Tools withdrawn for every caller. Also accepted under `tenant_overrides.<tenant>`, for that tenant only |
+| `tool_projection.withdrawn` | `list[str]` | `[]` | Tools withdrawn for every caller. Also accepted under `tenant_overrides.<tenant>`, for that tenant only. *Since 2.43.0* `mcp-hangar pin --write` and `init` add a tool [flagged at its first pin](cli.md#a-tool-flagged-at-its-first-pin); remove the name, and keep the pin, to serve it |
 | `tool_projection.withdrawn_prompts` | `list[str]` | `[]` | Prompts withdrawn, the same way |
 | `tool_projection.withdrawn_resources` | `list[str]` | `[]` | Resources withdrawn, named by their upstream uri, the same way |
 | `tool_projection.flat` | `list[str]` | -- | The tools a front door serves under their own names (2.37.0+). Required on every entry with `tool_access.mode: front_door`, refused under `egress`. See [What a front door serves](#what-a-front-door-serves-tool_projectionflat) |

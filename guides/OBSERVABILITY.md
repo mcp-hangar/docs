@@ -141,15 +141,15 @@ MCP Hangar exports Prometheus metrics at `/metrics`. All metrics use the `mcp_ha
 
 | Metric | Type | Labels | Description |
 | -------- | ------ | -------- | ------------- |
-| `mcp_hangar_tool_calls_total` | Counter | MCP server, tool, status | Total tool invocations. `status` is `success`, `error` or, since 2.42.1, `input_required` |
+| `mcp_hangar_tool_calls_total` | Counter | MCP server, tool, status | Total tool invocations. `status` is `success`, `error` or, since 2.43.0, `input_required` |
 | `mcp_hangar_tool_call_duration_seconds` | Histogram | MCP server, tool | Invocation latency of **successful** calls (buckets: 0.001-30s). A failed call is not observed; it is counted in `mcp_hangar_tool_call_errors_total`. A call counted as `input_required` is observed |
 | `mcp_hangar_tool_call_errors_total` | Counter | MCP server, tool, error_type | Failed invocations by error type |
 
-*Since 2.42.1* `status="input_required"` counts a call the upstream answered with
+*Since 2.43.0* `status="input_required"` counts a call the upstream answered with
 a request for input, a SEP-2322 `InputRequiredResult`, instead of the tool's
 result. It is neither a success nor an error: divide by
 `status=~"success|error"` in a success or error rate. The retry that carries the
-answers is a call of its own and gets its own status. Before 2.42.1 such a call
+answers is a call of its own and gets its own status. Before 2.43.0 such a call
 was counted as `success`.
 
 **Example queries:**
@@ -660,7 +660,7 @@ it off.
 
 Events exported:
 
-- `ToolInvocationCompleted` / `ToolInvocationFailed` -- with MCP server, tool, status, duration, caller identity, cost attribution. Since 2.42.1 a completed event whose upstream asked for input has `mcp.tool.status=input_required`
+- `ToolInvocationCompleted` / `ToolInvocationFailed` -- with MCP server, tool, status, duration, caller identity, cost attribution. Since 2.43.0 a completed event whose upstream asked for input has `mcp.tool.status=input_required`
 - `ToolCallRefused` -- a call a control refused, with `mcp.tool.status=denied` and the refusing gate and reason
 - `McpServerStateChanged` -- with MCP server, from_state, to_state
 

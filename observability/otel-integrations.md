@@ -60,7 +60,7 @@ shows how to read both.
 | ----------- | ------ | ------------- |
 | `gen_ai.tool.name` | string | Tool name as advertised by the MCP server |
 | `mcp.tool.duration_ms` | float | Call duration in milliseconds |
-| `mcp.tool.status` | string | Result: `success`, `error`, `denied` for a refused call (since 2.24.0), or `input_required` for a call the upstream answered with a request for input (since 2.42.1) |
+| `mcp.tool.status` | string | Result: `success`, `error`, `denied` for a refused call (since 2.24.0), or `input_required` for a call the upstream answered with a request for input (since 2.43.0) |
 | `mcp.tool.cold_start` | string | Whether this call triggered a cold start (`true`/`false`) |
 | `mcp.tool.args_hash` | string | Argument hash for audit (raw arguments are never exported) |
 | `mcp.tool.response_tokens` | int | Approximate token count of tool response |

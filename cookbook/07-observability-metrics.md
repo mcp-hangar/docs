@@ -93,7 +93,7 @@ Hangar exposes Prometheus-format metrics at `/metrics`; scraping them and render
 
 | Metric | Type | What it tells you |
 | -------- | ------ | ------------------- |
-| `mcp_hangar_tool_calls_total` | Counter | Total tool invocations per MCP server, tool and `status` (`success`, `error`, and since 2.42.1 `input_required`) |
+| `mcp_hangar_tool_calls_total` | Counter | Total tool invocations per MCP server, tool and `status` (`success`, `error`, and since 2.43.0 `input_required`) |
 | `mcp_hangar_tool_call_duration_seconds` | Histogram | Latency distribution per MCP server/tool |
 | `mcp_hangar_mcp_server_state` | Gauge | Current state per MCP server (0=cold, 1=initializing, 2=ready, 3=degraded, 4=dead) |
 | `mcp_hangar_mcp_server_cold_start_seconds` | Histogram | Cold start latency per MCP server |

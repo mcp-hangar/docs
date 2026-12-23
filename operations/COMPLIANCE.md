@@ -23,13 +23,13 @@ handler that forwards `ToolInvocationCompleted`, `ToolInvocationFailed`,
 This handler runs independently of the OTLP audit exporter. The records are
 typed `ToolInvocationCompleted`, `ToolInvocationFailed`, `ToolInvocationDenied`
 (a call a gate refused before it reached the upstream: tool access, approval,
-digest pin, L7), `ToolInvocationInputRequired` (since 2.42.1), and
+digest pin, L7), `ToolInvocationInputRequired` (since 2.43.0), and
 `ProviderStateChanged`.
 
 A `ToolInvocationInputRequired` record is a call the upstream answered with a
 request for input, a SEP-2322 `InputRequiredResult`, instead of the tool's
 result: not a completed call, and not a failed one. The retry that carries the
-answers gets its own record. Before 2.42.1 such a call was written as
+answers gets its own record. Before 2.43.0 such a call was written as
 `ToolInvocationCompleted`. Add the new type to a SIEM rule that lists the event
 types it accepts.
 
@@ -93,7 +93,7 @@ CEF:0|MCP Hangar|MCP Hangar|2.34.2|202|Provider State Changed|3|rt=1792940002270
 ```
 
 Signature IDs: `101` completed, `102` failed, `103` denied, `104` input required
-(since 2.42.1), `202` state change.
+(since 2.43.0), `202` state change.
 The device-version field is the running release. A CEF state-change record
 carries the transition in `msg` (`cold -> ready`). Before 2.27.3 the device
 version was a fixed `0.15.0` and a CEF state change named only the server.
@@ -162,7 +162,7 @@ omitted.
 | MCP server the caller named | `provider_id` | `cs1` | `src` | `provider` |
 | Server the call was routed to (a group's member) | `route_backend` | `flexString1` | `routeBackend` | `routeBackend` |
 | Tool name | `tool_name` | `cs5` | `action` | `tool` |
-| Outcome: `success`, `error`, `denied`, `input_required` (since 2.42.1) | `status` | `act` (event type) | event ID | `status` |
+| Outcome: `success`, `error`, `denied`, `input_required` (since 2.43.0) | `status` | `act` (event type) | event ID | `status` |
 | Call duration (ms) | `duration_ms` | `cn1` | `duration` | `duration` |
 | Caller principal | `user_id` | `suser` | `usrName` | `user` |
 | Role that authorized the call | `caller_roles` | `spriv` | `role` | `roles` |

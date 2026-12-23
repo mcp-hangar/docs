@@ -65,6 +65,15 @@ These change no verdict on this page:
 
 No verdict was removed.
 
+**Changed since that review, in 2.43.0.** `mcp-hangar pin --write` and `init` now
+withhold a tool the description screen flags at its first pin: they pin it and
+add it to `tool_projection.withdrawn`
+([`pin`](../reference/cli.md#a-tool-flagged-at-its-first-pin)). A refusal of such
+a tool is the one any withdrawn tool gets. It does not say that the screen put
+the tool on the list, nor what matched; only the command's output does. It does
+not establish that the description is hostile, and a tool that was not withheld
+is not thereby shown to be safe.
+
 **The 2.39.0 review.** Every row was re-checked against the release
 notes and the code of 2.37.1 through 2.39.0. What moved since the 2.37.0 review:
 

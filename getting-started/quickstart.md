@@ -16,7 +16,11 @@ tool in step 4 it takes about 40 seconds there, plus your client restarts.
 
 - Python 3.11 or later, and `git`
 - An MCP client: Claude Code, Cursor or Claude Desktop
-- Whatever your own MCP servers need to start (`npx`, `uvx`, …)
+- At least one of `npx`, `uvx`, Docker or Podman on your `PATH`. `mcp-hangar init`
+  looks for them first and stops with `No supported runtimes found!` when there
+  is none, even if no server of yours needs one. `uvx` comes with
+  [uv](https://docs.astral.sh/uv/getting-started/installation/), `npx` with Node.js
+- Whatever else your own MCP servers need to start
 
 ## 1. Install
 

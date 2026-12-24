@@ -1,4 +1,4 @@
-<!-- verified-against: 2.41.0 -->
+<!-- verified-against: 2.43.0 -->
 
 # Key-Pinned Upstreams
 
@@ -64,7 +64,7 @@ The example above has no `tool_access` block, so it is an `egress` gateway. On a
   Otherwise every such endpoint is refused with `ssrf_blocked`. Loopback can never be trusted this way.
 - **The topology.** A server registered over the API has no `tool_projection.flat` key, so from 2.37.0 a front door projects none of its tools, and a front door does not serve `hangar_call`. An `egress` gateway serves it as before. To serve a key-pinned server's tools on a front door, declare the server in the configuration file with `flat`.
 
-A name keeps its key after its server is deleted, so it cannot come back as a plain server. A create under a recorded name succeeds only with that `key_ref` and the permission. Forgetting the name is a separate act, after the delete.
+A name keeps its key after its server is deleted, so it cannot come back as a plain server. A create under a recorded name succeeds only with that `key_ref` and the permission. From 2.43.0 the new server starts without the tool access policy stored for the earlier one, on storage replicas share too, so set the policy again. Forgetting the name is a separate act, after the delete.
 
 ### The Kubernetes operator
 
@@ -124,7 +124,9 @@ Every replica applies a changed list. It replaces its copy of the server with a 
 
 A key-pinned server's upstream identity is `peer-key:<key_ref>`, not `remote:https://host:port`. Digest pins bound to it survive an endpoint change and a rotation within the lineage. Giving an existing server a peer identity, or changing its `key_ref`, changes its identity, so record its pins again with `mcp-hangar pin --write`.
 
-From 2.41.0 a tool access policy set over REST is stamped with the same identity. On a server the configuration file declares, giving it a peer identity or changing its `key_ref` stops a policy stored for it before from applying: the file's policy applies, and the log names the id with `tap_stored_policy_skipped_for_another_server`. Set the policy again over REST. A rotation within the lineage keeps it.
+From 2.41.0 a tool access policy set over REST is stamped with the same identity. On a server the configuration file declares, giving it a peer identity or changing its `key_ref` stops a policy stored for it before from applying: the file's policy applies, and the log names the id with `tap_stored_policy_skipped_for_another_server`. Set the policy again over REST. A rotation within the lineage keeps it. From 2.42.0 a policy set over REST for a group member is stamped with the member's server in the same way.
+
+From 2.43.0 a call through a group checks the pins of the member it is routed to as well as the group's, each in its own `digest_enforcement` mode. Before, the member's pin was read only when the group had none for the tool.
 
 ## Stateless upstreams
 
@@ -143,7 +145,7 @@ From 2.40.0, when an upstream that runs the `initialize` handshake closes a call
 
 - **A refusal** carries `observed_peer_spki`, the key the peer presented. A refused cold start is a `ToolCallRefused`, exported as status `denied` with reason `upstream_peer_key_mismatch`. A refusal on a warm connection is a `ToolInvocationFailed`, exported as status `error` with `failure_code: upstream_peer_key_mismatch`. From 2.36.0 a warm refusal also publishes a `ToolCallRefused` with gate `upstream_key` under the same correlation id. The audit exports skip it, so the refusal is still exported once, and `mcp-hangar why` shows it once.
 - **What the caller reads.** From 2.36.0 the refusal's first line is `Refused by MCP Hangar (cold_start): upstream_peer_key_mismatch` on a cold start, or `Refused by MCP Hangar (upstream_key): upstream_peer_key_mismatch` on a warm connection, followed by the `mcp-hangar why` command to run. The result carries `io.mcp-hangar/toolFailure` in `_meta`.
-- **A served call** carries `upstream_peer_spki`, the verified key of the connection that served it.
+- **A served call** carries `upstream_peer_spki`, the verified key of the connection that served it. So does a call the upstream answered with a request for input, which from 2.43.0 is exported with status `input_required`, not `success`.
 - **A declared issuance.** From 2.33.0 a call to a server that declares `issuance` carries it as `declared_key_issuance`, in JSON-lines, LEEF, syslog and OTLP; CEF has no free field for it. It records what the configuration declares, never a verification.
 - **Exports.** JSON-lines, LEEF, syslog and OTLP carry each field under its own format's name. CEF carries the one key a record has as `fileHash`, with `fileType` saying which (`UpstreamTlsKeyVerified` or `UpstreamTlsKeyRefused`); the refusal's code is in `reason`.
 - **`mcp-hangar why`** shows a refused key next to the keys the configuration file lists now.

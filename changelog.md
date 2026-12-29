@@ -1,5 +1,27 @@
 # Changelog
 
+## [1.2.89](https://github.com/mcp-hangar/docs/compare/v1.2.88...v1.2.89) (2026-12-29)
+
+
+### Fixed
+
+* **ci:** keep manual commits on an open upgrade-guide sync pr ([a7aab3c](https://github.com/mcp-hangar/docs/commit/a7aab3cde795a7b4c8801a9ce8751ab1d4f46c60))
+
+
+### Changed
+
+* **architecture:** accept adr-032, adr-033 and adr-034 ([46e17c6](https://github.com/mcp-hangar/docs/commit/46e17c6bf60cfb25f516a3ccedce836ea23809c4))
+* **guides:** add metric-to-trace, scenario and tail-sampling diagnosis to the tracing runbook ([05e436c](https://github.com/mcp-hangar/docs/commit/05e436c6ea57045957a196d4dc9c25868a8c437a))
+* **guides:** document the input_required outcome of a tool call ([7a4833d](https://github.com/mcp-hangar/docs/commit/7a4833d10cc2be6fa0e3609a646ac3e112061922))
+* **guides:** publish the 2.43.0 upgrade notes and re-read the gated pages ([9a931e8](https://github.com/mcp-hangar/docs/commit/9a931e8cee9b87736f802dcccdfc5cc66972622c)), refs [#730](https://github.com/mcp-hangar/docs/issues/730)
+* **guides:** run the external OIDC recipe on Keycloak 26.8.3 ([7134bca](https://github.com/mcp-hangar/docs/commit/7134bca5892d98d79c63abb80b2581b3d8a37d35)), refs [#713](https://github.com/mcp-hangar/docs/issues/713)
+* **guides:** say a successful front-door call logs three lines at INFO ([636d3ca](https://github.com/mcp-hangar/docs/commit/636d3ca719f24485c6598bca853fb7fa07cb310a))
+* **guides:** state what init needs and refresh the install page ([6c9680a](https://github.com/mcp-hangar/docs/commit/6c9680ac56102496ec7642680d6581f0f69bafb4))
+* **reference:** describe a tool withheld at its first pin ([cc7c58b](https://github.com/mcp-hangar/docs/commit/cc7c58b94491788aa8a91de367689ba4292e30e9))
+* **reference:** regenerate the conformance pass table from core's run on main ([9de4024](https://github.com/mcp-hangar/docs/commit/9de40241fb0d685f7a124bab5650a8e6ae02f089))
+* **reference:** regenerate the released-artifacts matrix from GHCR ([f55a273](https://github.com/mcp-hangar/docs/commit/f55a273950b03ac4b76c06f95de8c1a83f6b6067))
+* **reference:** regenerate the released-artifacts matrix from GHCR ([4978fd6](https://github.com/mcp-hangar/docs/commit/4978fd65d646cf9f3968639addda5db8d708a89d))
+
 ## [1.2.88](https://github.com/mcp-hangar/docs/compare/v1.2.87...v1.2.88) (2026-12-16)
 
 

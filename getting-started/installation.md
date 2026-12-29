@@ -8,7 +8,10 @@
 ## Requirements
 
 - Python 3.11 or higher
-- Docker or Podman (for container MCP servers)
+- For `mcp-hangar init`: at least one of `npx`, `uvx`, Docker or Podman on your
+  `PATH`. Without any, `init` stops with `No supported runtimes found!`. `pin`
+  and `serve` do not look for one
+- Docker or Podman for container MCP servers
 
 ## Quick Install (Recommended)
 
@@ -169,22 +172,40 @@ make setup
 
 ## Docker
 
-```bash
-docker pull ghcr.io/mcp-hangar/mcp-hangar:2.34.2
-
-# Run with config
-docker run -p 8080:8080 -v $(pwd)/config.yaml:/app/config.yaml:ro \
-  ghcr.io/mcp-hangar/mcp-hangar:2.34.2
-```
-
 The image serves HTTP on `0.0.0.0:8080`, and Hangar refuses to bind a
 non-loopback address without authentication: unless `config.yaml` sets
 `auth.enabled: true`, the container exits at startup with
-`http_auth_required_for_non_loopback`. See
-[Authentication & RBAC](../guides/AUTHENTICATION.md).
+`http_auth_required_for_non_loopback`. A minimal `config.yaml` that starts:
 
-> The tag above pins the stable release this page was checked against. See
-> [Releases & Artifacts](releases.md) for the authoritative version index.
+```yaml
+mcp_servers: {}
+auth:
+  enabled: true
+  allow_anonymous: false
+  api_key:
+    enabled: true
+```
+
+Save it in the current directory, then:
+
+```bash
+docker pull ghcr.io/mcp-hangar/mcp-hangar:latest
+
+# Run with config
+docker run --rm -p 8080:8080 -v "$(pwd)/config.yaml:/app/config.yaml:ro" \
+  ghcr.io/mcp-hangar/mcp-hangar:latest
+```
+
+From another terminal, `curl http://localhost:8080/health/ready` answers `200`,
+and `/api/` and `/mcp` answer `401` until a caller authenticates. This file keeps
+credentials in memory, so it cannot create a first API key:
+[Authentication & RBAC](../guides/AUTHENTICATION.md) has the storage block and
+the command for that.
+
+> `latest` moves to each stable release. For anything you keep running, replace
+> it with a version from the
+> [release list](https://github.com/mcp-hangar/mcp-hangar/releases), without the
+> leading `v`.
 
 ## Verify Installation
 

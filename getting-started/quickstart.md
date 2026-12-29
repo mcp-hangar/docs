@@ -209,8 +209,9 @@ Neither says why. Hangar does:
 mcp-hangar why
 ```
 
-It lists `echo` with gate `digest_pin`, the reason, and the pinned and the
-observed digest. In the client, `hangar_details` for `demo` names it too:
+Each time Hangar finds the change, it records a row for `echo` with gate
+`digest_pin`, the reason, and the pinned and the observed digest. That row is
+there even when no call reached Hangar. In the client, `hangar_details` for `demo` names it too:
 
 ```text
 "withheld_tools": [{"name": "echo", "reason": "digest_drift", ...}]

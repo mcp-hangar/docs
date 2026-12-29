@@ -282,6 +282,10 @@ keys, two of them in the quickstart, described a gateway that refused to start
 (mcp-hangar/mcp-hangar#1374). Run over the docs as they were before the fix,
 this gate names exactly those nine.
 
+*Since 2.44.0* `config check` resolves `${VAR}` as the boot does and refuses a
+variable that is not set, so the script sets a placeholder for each `${VAR}` a
+block names without a default.
+
 A fragment, one section or one server entry, is not a whole configuration and
 is not checked. `adr/` is left out: a decision record shows elided values, and
 an Accepted ADR cannot be edited. A fence marked `config-check: skip` is

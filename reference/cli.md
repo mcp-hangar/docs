@@ -972,9 +972,8 @@ not read here.
 $ mcp-hangar config check config.yaml
 FAIL config.yaml: 2 key(s) nothing reads:
 
-  auth has unknown key(s) ['enabledd']; allowed keys: ['allow_anonymous',
-  'api_key', 'enabled', 'oidc', 'opa', 'rate_limit', 'role_assignments', 'stdio',
-  'storage']
+  logging has unknown key(s) ['levell']; allowed keys: ['file', 'json_format',
+  'level']
   mcp_servers.math has unknown key(s) ['commandd']; allowed keys: [...]
 ```
 
@@ -984,7 +983,10 @@ in 3.0.0 -- but this command exists to be asked the question directly, so it
 answers it. That makes it the thing to run in CI, and before a rollout.
 
 Keys checked: top-level section names, the direct keys of each section, and the
-keys of an `mcp_servers.<id>` spec. Not checked: anything deeper.
+keys of an `mcp_servers.<id>` spec. Not checked: anything deeper, except under
+`auth`, where from the first release after 2.44.0 every depth is checked. An
+unknown key there stops the boot too, so it is listed under the second heading
+below: see [What `auth` refuses](configuration.md#what-auth-refuses).
 
 *Since 2.28.0, widened in 2.29.0,* values are checked too, by the checks the boot and a reload run
 without starting anything: `pin_recheck_interval_s`, the process-wide sections,

@@ -1360,12 +1360,36 @@ listing and inspection tools are not charged. Both budgets are per replica.
 | `opa.enabled` | `bool` | `false` | Enable Open Policy Agent authorization |
 | `opa.url` | `str` | `http://localhost:8181` | OPA server URL |
 | `opa.policy_path` | `str` | `v1/data/mcp/authz/allow` | OPA policy path |
-| `opa.timeout` | `float` | `5.0` | OPA request timeout in seconds |
+| `opa.timeout` | `float` | `5.0` | OPA request timeout in seconds. Above 0, and written in the file: a value from `${VAR}` refuses the configuration |
 | `opa.require_both` | `bool` | `false` | *Since 2.34.2.* `true`: RBAC and OPA must both allow, so OPA can only refuse more. `false`: OPA is asked only when RBAC denies, and its allow overrides that deny with no tenant scope (boot logs `opa_may_widen_rbac`). Anything but a boolean refuses the configuration |
 | `storage` | `dict` | `driver: memory` | Auth storage configuration (driver, path, host, etc.) |
 | `rate_limit` | `dict` | -- | Auth-specific rate limiting |
 | `role_assignments` | `list[dict]` | -- | Role assignment rules. *Since 2.34.2* reconciled at every boot with auth on: on a durable store a grant the list applied and no longer holds is revoked; grants made through the API or `bootstrap-admin` are never revoked |
 | `stdio.principal` | `dict` | -- | The caller a stdio session is declared to be (see below). Ignored over HTTP |
+
+### What `auth` refuses
+
+*From the first release after 2.44.0.* A key or a value under `auth` that Hangar
+cannot read refuses the configuration, with or without `HANGAR_CONFIG_STRICT`:
+the gateway does not start, a reload keeps what is running, and
+[`mcp-hangar config check`](cli.md#config-check) exits 1 and names the path.
+Earlier releases warned, or skipped the entry without a word.
+
+| Refused | Write instead |
+| --- | --- |
+| An unknown key at any depth, such as `oidc.issuers[].audiance` | The key's correct name, or delete it |
+| A text setting that is not text, such as `storage.password: 12345` | The value in quotes |
+| A number in quotes, a fraction where a whole number belongs, or a number out of range | A plain number. `oidc.max_token_lifetime_seconds: 0` turns the limit off; a negative number does not |
+| A boolean that is not a YAML boolean, such as `"true"` | `true` or `false` |
+| A key with nothing after it | Delete the key to get its default. Only `auth`, `stdio`, `jwks_uri` and `client_id` may be empty |
+| A `role_assignments` entry without a `principal` or a `role`, or with a `scope` other than `global` or `tenant:<id>` | A complete entry, or none |
+| `role_assignments` or `oidc.issuers` that is not a list of mappings | A list, one mapping per entry |
+| `tenant_audiences` that is not a mapping, or an entry with an empty tenant or audience | One non-empty audience per tenant |
+| A `stdio` block without a `principal`, or with `roles` that is not a list of names | A complete principal, or no `stdio` block |
+| An unknown `storage.driver`, also while `enabled` is false | `memory`, `sqlite`, `postgresql` or `event_sourcing` |
+
+A number may come from `${VAR}`, with two exceptions that refuse:
+`opa.timeout` and `oidc.clock_skew_leeway_seconds`. Write those in the file.
 
 ### `auth.stdio.principal` -- who the caller is over stdio
 
@@ -1398,7 +1422,7 @@ caller carried no tenant identity. Fail-closed deny, not an empty catalogue.
 
 | Key | Type | Default | Description |
 | ----- | ------ | --------- | ------------- |
-| `id` | `str` | -- | Principal id. Required; a block without one is ignored entirely |
+| `id` | `str` | -- | Principal id. Required: a block without one, or without a `tenant_id`, refuses the configuration. In 2.44.0 and earlier the block was ignored |
 | `tenant_id` | `str` | -- | Tenant the caller belongs to. Scopes tool-access rules and per-tenant pins. Required |
 | `roles` | `list[str]` | `[viewer]` | Roles resolved through the ordinary RBAC table. `viewer` is read-only; `[]` projects no `hangar_*` tools at all |
 
@@ -1664,26 +1688,29 @@ mcp_servers:
     commandd: [python, -m, server]   # a server that will not start
     idle_tt1_s: 60                   # a digit for an l; idle stop never happens
 
-auth:
-  enabledd: true                     # authentication is off
+logging:
+  levell: DEBUG                      # the log level does not change
 ```
 
 Each of those loads. The first reads as a broken server, the second as a memory
-leak, and the third as nothing at all until someone tries an unauthenticated
-request.
+leak, and the third as nothing at all until someone looks for a `DEBUG` line.
 
 Hangar reports these on load:
 
 ```text
-unknown_config_key  detail=auth has unknown key(s) ['enabledd']; allowed keys:
-['allow_anonymous', 'api_key', 'enabled', 'oidc', 'opa', 'rate_limit',
-'role_assignments', 'stdio', 'storage']
+unknown_config_key  detail=logging has unknown key(s) ['levell']; allowed keys:
+['file', 'json_format', 'level']
 ```
 
 **Throughout 2.x it warns and starts. From 3.0.0 it refuses.** Set
 `HANGAR_CONFIG_STRICT=1` to refuse now -- worth doing in CI and in staging. Any
 `unknown_config_key` warning in your logs is a configuration that will not load
 after the 3.0.0 upgrade.
+
+`auth` does not wait for 3.0.0: from the first release after 2.44.0 an unknown
+key anywhere under it refuses the configuration. A typo there, such as
+`enabledd: true`, used to leave authentication off. See
+[What `auth` refuses](#what-auth-refuses).
 
 To check a file without starting a gateway, use
 [`mcp-hangar config check`](cli.md#config-check), which is always strict and
@@ -1698,14 +1725,14 @@ twenty readers would drift into rejecting valid configuration -- a worse failure
 than accepting a typo.
 
 `truncation` is the exception at section level: its keys are not checked.
-Some blocks below that level check their own keys and refuse an unknown one
+`auth` is checked at every depth. Some other blocks below that level check their own keys and refuse an unknown one
 whatever the strict setting: `execution.tenant_limits`, `rate_limit.per_caller`
 and `tool_access.required_catalogue`.
 
 One thing the check will not catch, because both spellings are real:
 `rate_limit` exists at the top level, where it takes `rps` and `burst`, **and**
-under `auth`, where it does not. Nesting it in the wrong place gives you a valid
-config that throttles nothing.
+under `auth`, where it does not. The top-level keys refuse under `auth`, but the
+`auth` keys at the top level only warn, and there they throttle nothing.
 
 ## Environment Variables
 

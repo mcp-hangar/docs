@@ -67,6 +67,11 @@ failure mode -- a change in how commands are registered would stop finding them
 -- so the script **fails when it finds implausibly few** rather than approving
 everything by default.
 
+**It also checks that the blocks under `getting-started/` can be pasted.** An
+interactive zsh, the macOS default, does not treat `#` as a comment, so a comment
+in a shell block there fails the check, and so does a leading `$` prompt. Put the
+explanation in the text around the block and the output in a `text` block.
+
 ### Kubernetes manifests
 
 `scripts/check_manifests.py` validates every `mcp-hangar.io` manifest in a

@@ -1,6 +1,6 @@
 # Runbook: tracing diagnosis
 
-Use this page to find one request in your trace backend, read why Hangar allowed or refused it, and tell sampling apart from dropped spans and from export that never happened. It describes only behaviour that is shipped and proven by a test. Anything else is listed under [Not yet traced](#not-yet-traced).
+Use this page to find one request in your trace backend, read why Hangar allowed or refused it, and tell sampling apart from dropped spans and from export that never happened. It describes only behaviour that is shipped and proven by a test, except where a section says otherwise. Anything else is listed under [Not yet traced](#not-yet-traced).
 
 How to configure the exporter, who owns the tracer provider, and how logs join traces are covered in [OpenTelemetry integrations](../observability/otel-integrations.md#effective-tracing-configuration).
 
@@ -60,6 +60,111 @@ The queries on this page run `jq` over the Collector's file exporter output: one
 jq -r --arg t "$TRACE_ID" '.resourceSpans[]?.scopeSpans[].spans[]
   | select(.traceId == $t) | "\(.name) kind=\(.kind) status=\(.status.code // 0)"' telemetry.jsonl
 ```
+
+## Go from a metric to an example trace
+
+Since 2.41.0, three metrics carry a trace exemplar, so a latency spike or an error count can point at one real request:
+
+| Metric | Exemplar on |
+| --- | --- |
+| `mcp_hangar_tool_call_duration_seconds` | The histogram bucket the call fell into. Successful calls only: a failed call is not observed in this histogram. |
+| `mcp_hangar_tool_calls_total` | The `success` or `error` series of the server and tool. |
+| `mcp_hangar_tool_call_errors_total` | The series of the call's `error_type`. |
+
+The exemplar has two labels, `trace_id` and `span_id`. They are never metric labels, so they add no series.
+
+**Turn it on.** Exemplars exist only in the OpenMetrics format, which `/metrics` serves when the scraper asks for it. The default `text/plain; version=0.0.4` response has none. Ask for it by hand first (add your credentials if `/metrics` requires them):
+
+```bash
+curl -s -H 'Accept: application/openmetrics-text; version=1.0.0' "$HANGAR_URL/metrics" \
+  | grep 'mcp_hangar_tool_call_duration_seconds_bucket.* # {'
+```
+
+This line was captured from a gateway run from core `main` at `b123a278`:
+
+```
+mcp_hangar_tool_call_duration_seconds_bucket{le="0.0025",mcp_server="math",tool="add"} 1.0 # {span_id="4b7f530e164c5f9c",trace_id="ac9943a87378e51c934fffc15c798108"} 0.0010669231414794922 1798020150.816931
+```
+
+After `#` come the exemplar's labels, the observed value in seconds and the time of the observation. Prometheus keeps exemplars only when it runs with [`--enable-feature=exemplar-storage`](https://prometheus.io/docs/prometheus/latest/feature_flags/#exemplars-storage). No Hangar test covers the Prometheus side.
+
+The scrape must also negotiate OpenMetrics. If you set `scrape_protocols`, keep `OpenMetricsText1.0.0` in the list.
+
+**Follow it.**
+
+1. Pick the slow bucket, or the `status="error"` series, for the server and tool.
+2. Copy `trace_id` and open that trace, or pass it as `$TRACE_ID` to the query in [Find one request](#find-one-request).
+3. Read the trace from its `batch.call.<tool>` span, then use [Diagnose a scenario](#diagnose-a-scenario). Do not expect `span_id` to be the call's own span: in the capture it was the `event.publish.ToolInvocationCompleted` span, where the metric is recorded.
+
+**No exemplar?** Hangar adds one only when the observation is made inside a sampled span. With tracing off, or for an unsampled call, the sample is there without one. Each bucket and series keeps only its latest exemplar, so it is an example, not a list of the slow calls. An exemplar also does not prove that the trace was stored: the export can fail, and a Collector can drop the trace after Hangar sampled it. See [Sampling, dropped spans and missing export](#sampling-dropped-spans-and-missing-export).
+
+## Diagnose a scenario
+
+Start from what the caller saw. Each row names the attributes that settle it, all of them asserted by core's live tests at a real OTLP receiver.
+
+| Symptom | Look at | It is this when |
+| --- | --- | --- |
+| First call slow, later calls fast | `mcp_server.cold_start`, `mcp_server.startup_wait` | [Cold start](#slow-first-call): one of the two spans takes most of the call. |
+| Slow call that succeeds, or a failure after a delay | `invoke_with_retry` | [Retries](#slow-or-failed-after-retries): it has `hangar.retry.attempt` events. |
+| Call blocked for seconds or minutes | `approval_gate.flow` | [Approval](#held-for-an-approval): the span is present and long. |
+| Same call, different results | `hangar.route.backend` | [Backend selection](#answered-by-an-unexpected-backend): the member differs between the traces. |
+
+### Slow first call
+
+1. In the slow call's trace, look for `hangar.startup.role`. `leader` means this call performed the start, and `mcp_server.launch` sits under that span. `waiter`, on a `mcp_server.startup_wait` span, means it waited for a start that another call performed.
+2. For a waiter, the duration of `mcp_server.startup_wait` is the time lost. The start itself is in another trace: follow the span's link to the leader's `mcp_server.cold_start`. The link is not a parent, so the two traces stay separate.
+3. For the leader, compare `mcp_server.launch` with its siblings to see whether the process or the MCP handshake was slow. The tree is in [Cold start and waiting for a start](#cold-start-and-waiting-for-a-start).
+
+Ten concurrent calls to one cold server give one `mcp_server.launch` and nine waits. More than one launch in such a burst means that the calls did not share a start.
+
+### Slow or failed after retries
+
+`hangar.retry.outcome` on `invoke_with_retry` says how the retries ended:
+
+| `hangar.retry.outcome` | `hangar.call.outcome` | Reading |
+| --- | --- | --- |
+| `success` | `allow` | The caller got a result. For the caller, the retries show only as latency. |
+| `exhausted` | `error` | Every attempt failed. The last failure has no `hangar.retry.attempt` event, because it was not retried. |
+
+With `max_attempts: 3`, two failures and then a success give two events, with `hangar.retry.index` 1 and 2, and three `command.send.InvokeToolCommand` children, numbered 1 to 3. An exhausted call has two events as well. Read `hangar.retry.outcome`, not the number of events.
+
+Add up `hangar.retry.backoff_s` to separate the time spent waiting from the time spent upstream. If the backoff is most of the call, tune the policy; if the attempts are, look at the server.
+
+```bash
+jq -c '.resourceSpans[]?.scopeSpans[].spans[] | select(.name == "invoke_with_retry")
+  | {traceId, outcome: (.attributes[] | select(.key == "hangar.retry.outcome") | .value.stringValue),
+     backoff_s: ([.events[]?.attributes[] | select(.key == "hangar.retry.backoff_s")
+       | .value | (.doubleValue // .intValue) | tonumber] | add)}' telemetry.jsonl
+```
+
+### Held for an approval
+
+A held call has an `approval_gate.flow` span that lasts as long as the hold. `approval.result` on it is the real outcome:
+
+| `approval.result` | What happened | On `batch.call.<tool>` |
+| --- | --- | --- |
+| `granted` | An approver allowed the call. | `hangar.gate.decision` with `name=approval`, `outcome=allow`, `reason=approved` |
+| `denied` | An approver refused it. | `hangar.call.outcome=deny`, `hangar.refusal.gate=approval` |
+| `expired` | Nobody decided within `approval_timeout_seconds`. | The same as `denied` |
+| `cancelled` | The caller gave up during the hold, so a late approval was refused. | Read this span: no test asserts the call span here |
+
+- `denied` and `expired` look the same on the refusing gate, so read `approval.result` to tell a decision from a missing approver. Many `expired` holds point at approval delivery or at a window that is too short.
+- Neither leaves an ERROR status: a refusal is UNSET, so an error filter does not find it. No cold start, retry or upstream span follows it.
+- Read the key on `approval_gate.flow`. The surrounding `approval_gate.check` span uses `approval.result` too, with other values: `approved`, `approval_denied`, `approval_timeout`, `not_required`.
+- A call still waiting has no `approval_gate.flow` or `batch.call.<tool>` span in the backend yet, because a span is exported when it ends. List pending holds with `GET /api/approvals`.
+
+```bash
+jq -c '.resourceSpans[]?.scopeSpans[].spans[] | select(.name == "approval_gate.flow")
+  | {traceId, seconds: (((.endTimeUnixNano | tonumber) - (.startTimeUnixNano | tonumber)) / 1e9 | round),
+     result: (.attributes[] | select(.key == "approval.result") | .value.stringValue)}' telemetry.jsonl
+```
+
+### Answered by an unexpected backend
+
+1. Read `hangar.route.backend` on `batch.call.<tool>`: the member that served the call. `mcp.server.id` is the group and does not answer this question.
+2. Read `hangar.route.reason` for why. The live tests cover `pinned`, `canary` and `load_balanced`; the full list is in [Which member served a group call](#which-member-served-a-group-call).
+3. If a tenant you pinned reads `load_balanced`, check `mcp.caller.tenant_id` on the same span. The route is keyed on the authenticated tenant, so a missing or different value means that the pin was never matched.
+4. If the trace was not stored, use the audit record: `tool_invocation` carries the group as `mcp.server.id` and the member as `hangar.route.backend`.
 
 ## Explain a decision
 
@@ -226,24 +331,84 @@ Since 2.24.0. Request and response mutation each add a `hangar.shaping.mutation`
 
 ## Not yet traced
 
-Do not build queries or alerts on these. The task that will add each one is named.
+Do not build queries or alerts on these.
 
 | Question | State |
 | --- | --- |
-| Exemplars from metrics to traces, and diagnosis by scenario | Out of scope here (#1305). |
+| Whether a Collector's tail sampler kept or dropped a trace | Hangar emits no signal for it and no Hangar test covers it. Use the Collector's own metrics. |
 
 ## Sampling, dropped spans and missing export
 
-These three look the same in a backend, where the trace is absent. They have different causes and leave different evidence.
+These situations look the same in a backend, where the trace is absent. They have different causes and leave different evidence.
 
 | Situation | Cause | Evidence |
 | --- | --- | --- |
 | **Not sampled** | The sampler decided not to record the trace. The default is `parentbased_always_on`, so a caller's `traceparent` with the sampled flag off turns Hangar's spans off for that request. | No counter moves and no log line is written. Check `OTEL_TRACES_SAMPLER`, `OTEL_TRACES_SAMPLER_ARG` and the caller's sampled flag. Audit records are still emitted for an unsampled call. |
 | **Dropped at export** | The collector was unreachable or rejected the batch. The batch processor drops that batch. | `mcp_hangar_otlp_export_failures_total` increases, and the Helm chart's `MCPHangarTelemetryExportFailing` alert fires on it. Audit records have their own counter, `mcp_hangar_otlp_audit_export_failures_total`. |
 | **Dropped at shutdown** | The final flush is bounded to five seconds. | `tracing_shutdown_timed_out` in the log. |
+| **Dropped by tail sampling** | A Collector received the spans and its policy discarded the trace. | Nothing on the Hangar side. See [Route and tail-sample traces in a Collector](#route-and-tail-sample-traces-in-a-collector). |
 | **Never exported** | Tracing is off, no exporter was built, or another provider owns export. | One of the startup lines in [Is anything being exported?](#is-anything-being-exported). The export-failure counter stays at zero, because nothing tries to export. |
 
 Hangar has no counter for spans dropped because the SDK's in-memory batch queue was full. Tune that queue with the SDK's `OTEL_BSP_*` variables.
+
+## Route and tail-sample traces in a Collector
+
+No Hangar test covers this section. It follows the OpenTelemetry Collector's documentation for the [tail sampling processor](https://github.com/open-telemetry/opentelemetry-collector-contrib/blob/main/processor/tailsamplingprocessor/README.md) and the [load-balancing exporter](https://github.com/open-telemetry/opentelemetry-collector-contrib/blob/main/exporter/loadbalancingexporter/README.md), read in December 2026. Check the README of the version you run, and try the configuration on a test system first. The two examples pass `otelcol-contrib validate` in 0.167.0; no traffic was run through them.
+
+**Tail sampling cannot recover what head sampling dropped.** Hangar's sampler decides first, and a span it does not record never reaches the Collector. To let the Collector choose, keep Hangar on the default `parentbased_always_on` and make sure that callers send the sampled flag. With a ratio sampler in front, a tail policy such as "keep every refusal" keeps only the refusals that the ratio let through.
+
+**Send every span of a trace to the same Collector.** The processor decides from the spans one instance holds. Behind an ordinary load balancer, several replicas each see part of a trace and decide differently. Use two layers: the first receives OTLP and routes by trace ID with the load-balancing exporter, the second runs `tail_sampling`. The caller, every Hangar replica and any traced upstream must all export through the first layer. When the list of second-layer instances changes, some trace IDs move to another instance, so avoid scaling that layer while long holds are open.
+
+**Make the decision wait cover the longest approval.** Spans that end before the hold, such as `hangar_call.authorize`, are exported at once and start the `decision_wait` timer. `approval_gate.flow`, `batch.call.<tool>` and the upstream call arrive only after the decision. Hangar's `approval_timeout_seconds` defaults to 300, and the processor's `decision_wait` to 30 seconds. At those values a long hold is judged before its outcome exists, and the spans that arrive later inherit that decision or are judged as if they were a new trace.
+
+- Set `decision_wait` above the largest `approval_timeout_seconds` in use, plus the longest call and a margin for export delay.
+- Raise `num_traces` to match. The processor must hold every trace for the whole wait, so it needs at least the rate of new traces multiplied by `decision_wait`: 100 traces per second for 360 seconds is 36,000. Beyond `num_traces`, the oldest traces are evicted undecided by default. Plan memory for it.
+- Configure `decision_cache`, so that spans later than the wait follow the decision already made.
+- `decision_wait_after_root_received` decides ordinary traces sooner. It is safe only when the root span ends last and arrives last. If the caller owns the root and gives up during a hold, its root arrives before Hangar's spans.
+
+```yaml
+# First layer: route by trace ID. Older Collector releases name this exporter `loadbalancing`.
+exporters:
+  load_balancing:
+    routing_key: traceID
+    protocol:
+      otlp:
+        tls:
+          insecure: true  # plaintext, for a test system only
+    resolver:
+      dns:
+        hostname: otelcol-tail-headless.observability.svc.cluster.local
+```
+
+```yaml
+# Second layer: approval_timeout_seconds is 300 here.
+processors:
+  tail_sampling:
+    decision_wait: 360s
+    num_traces: 50000
+    decision_cache:
+      sampled_cache_size: 500000
+      non_sampled_cache_size: 500000
+    policies:
+      - name: refused-or-failed
+        type: string_attribute
+        string_attribute: {key: hangar.call.outcome, values: [deny, error]}
+      - name: errors
+        type: status_code
+        status_code: {status_codes: [ERROR]}
+      - name: held-for-approval
+        type: string_attribute
+        string_attribute: {key: approval.result, values: [granted, denied, expired, cancelled]}
+      - name: baseline
+        type: probabilistic
+        probabilistic: {sampling_percentage: 10}
+```
+
+Three consequences for reading Hangar's traces:
+
+- A `status_code` policy alone loses the refusals, because Hangar leaves them UNSET. Select them by `hangar.call.outcome`.
+- Each trace is decided on its own. A kept `mcp_server.startup_wait` can link to a leader's trace that was dropped, and an exemplar can name a dropped trace.
+- Tail sampling applies to traces only. Audit records are logs: keep them in a logs pipeline without sampling, and use them for calls whose trace was dropped.
 
 ## Missing audit records
 

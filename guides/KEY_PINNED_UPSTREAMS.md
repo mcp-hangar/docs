@@ -1,4 +1,4 @@
-<!-- verified-against: 2.43.0 -->
+<!-- verified-against: 2.44.0 -->
 
 # Key-Pinned Upstreams
 
@@ -122,7 +122,7 @@ Every replica applies a changed list. It replaces its copy of the server with a 
 
 ## Identity and digest pins
 
-A key-pinned server's upstream identity is `peer-key:<key_ref>`, not `remote:https://host:port`. Digest pins bound to it survive an endpoint change and a rotation within the lineage. Giving an existing server a peer identity, or changing its `key_ref`, changes its identity, so record its pins again with `mcp-hangar pin --write`.
+A key-pinned server's upstream identity is `peer-key:<key_ref>`, not `remote:https://host:port`. Digest pins bound to it survive an endpoint change and a rotation within the lineage. Giving an existing server a peer identity, or changing its `key_ref`, changes its identity, so record its pins again with `mcp-hangar pin --write`. Until you do, a pin bound to the old identity refuses the tool under `block`, and from 2.44.0 the tool is left out of the listings too. From 2.44.0 `pin --write` writes a pin as three digests, which an older replica withholds under `block`, so upgrade every replica first (see [the upgrade guide](../upgrade.md#upgrade-to-2440)).
 
 From 2.41.0 a tool access policy set over REST is stamped with the same identity. On a server the configuration file declares, giving it a peer identity or changing its `key_ref` stops a policy stored for it before from applying: the file's policy applies, and the log names the id with `tap_stored_policy_skipped_for_another_server`. Set the policy again over REST. A rotation within the lineage keeps it. From 2.42.0 a policy set over REST for a group member is stamped with the member's server in the same way.
 

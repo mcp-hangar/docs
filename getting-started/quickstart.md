@@ -87,7 +87,10 @@ mcp_servers:
     args: [/home/you/project/mcp-hangar/examples/rugpull/server.py]
     tool_projection:
       pins:
-        echo: 9dfbdb2b090ed07a9b41c227a9bc9a62332687c7a1f67bda316e044000f9ae0e
+        echo:
+          structure: 5a7c572d942884dc60ffffcd8ed79774f785a89a0005cc9bfb569bac5a4213d8
+          description: 154d65d3a5b2b5e71b01b1e62a7417b232c56cc2261e14bd1cdd4b8861ac43ac
+          annotations: 44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a
       upstream: stdio:python:c0febcf3c496d3ee
       flat: [echo]
 tool_access:
@@ -110,10 +113,10 @@ Four settings are doing the work:
   under their own names. `init` writes every tool it saw; remove one to stop
   serving it. Since 2.37.0 every server needs the key on a front door, and a
   tool it does not list cannot be called through Hangar at all.
-- `tool_projection.pins` — the SHA-256 of each tool's name, description and
-  schemas, as they were when `init` started the server. This is what "changed
+- `tool_projection.pins` — three SHA-256 digests of each tool: its name and
+  schemas, its description, and its annotations, as they were when `init` started the server. This is what "changed
   underneath you" is measured against. The digests on this page
-  come from 2.43.0; a release with another MCP SDK can compute different ones.
+  come from 2.44.0, the first release that writes three; a release with another MCP SDK can compute different ones.
 - `auth.stdio.principal` — who the caller is. A stdio server is not listening on
   anything, so the process that spawned it (your client, run by you) is the
   trust boundary. Nothing is checked; the declaration is what makes per-caller
@@ -193,9 +196,9 @@ and that is enough, because the description is what steers the model.
 
 ```bash
 $ mcp-hangar pin --check
-drift demo.echo
-  pinned:   9dfbdb2b090ed07a9b41c227a9bc9a62332687c7a1f67bda316e044000f9ae0e
-  serving:  279baf56fd196d4cf5548e76cb98f691474b8cd367debdd5a215e1738b5ee71d
+drift demo.echo -- description changed
+  pinned:   9bf3b4b82ce99ab85d3ff2030db166743494f734d2e3046252dc250078646036
+  serving:  820f903b8c1666d32a430e72975e0e7a068a4ccaeff3e565a462a779d215ade4
 ```
 
 Exit code 1, so this belongs in a pre-commit hook or CI:

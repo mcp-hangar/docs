@@ -15,7 +15,16 @@ flowchart TD
     proc --> reader --> buffer --> endpoint --> api
 ```
 
-Each MCP server gets a dedicated `McpServerLogBuffer` -- a thread-safe ring buffer holding the most recent 1000 log lines. A background reader thread continuously reads the MCP server's stderr and appends lines to the buffer. Each line passes through the secret redactor before it is stored. The redactor is pattern-based: values it recognises (`api_key=` assignments, `Bearer` tokens, credentials in URLs, JWTs, and common provider key formats such as GitHub, Slack, Stripe, AWS and Google keys) are replaced with `[REDACTED]`, and a secret in a shape it does not recognise is served as printed.
+Each MCP server gets a dedicated `McpServerLogBuffer` -- a thread-safe ring buffer holding the most recent 1000 log lines. A background reader thread continuously reads the MCP server's stderr and appends lines to the buffer. Each line is redacted before it is stored.
+
+The error of a failed start does not repeat this output to the caller (2.44.0+). It gives a fixed text, the exit code and a suggestion; what the server printed, or answered `initialize` or `tools/list` with, is here.
+
+## Redaction
+
+- **The server's own values.** *Since 2.44.0* each argument value and each `env` value the server was given, of four characters or more, is replaced with `[REDACTED:<name>]`, where the name is that of the option or variable: `unknown option --token=[REDACTED:token]`. This holds for every value, a path or a mode included. A value under eight characters is replaced only where it stands as a word of its own.
+- **Known shapes.** `api_key=` assignments, `Bearer` tokens, credentials in URLs, JWTs, and common provider key formats such as GitHub, Slack, Stripe, AWS and Google keys are replaced with `[REDACTED]`.
+
+A secret that is neither is served as printed. That includes a variable the server inherits from the gateway's own environment in a shape the patterns do not know.
 
 ## Log Line Format
 
@@ -66,5 +75,5 @@ Log capture is automatic for subprocess, docker and container MCP servers. No co
 | Buffer size | 1000 lines per MCP server |
 | Line length limit | None: a line is stored whole |
 | Encoding | Text in the gateway's locale encoding (UTF-8 on most systems) |
-| Redaction | Recognised secret patterns replaced with `[REDACTED]` before storage; others served as printed |
+| Redaction | The server's own argument and `env` values, and recognised secret patterns, before storage; see [Redaction](#redaction) |
 | Capture source | stderr only (stdout is JSON-RPC) |

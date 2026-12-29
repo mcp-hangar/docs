@@ -403,11 +403,12 @@ List the tools available on a MCP server or group. Tool access filtering (allow_
 | `mcp_server` | `str` | MCP Server ID |
 | `state` | `str` | MCP server state |
 | `predefined` | `bool` | Whether tools are predefined (not discovered at runtime) |
-| `tools` | `list[object]` | Tools with `name`, `description`, `inputSchema`, `digest` (the SEP-1766 SHA-256 fingerprint of the tool's schema, the value [digest pinning](configuration.md#digest-pinning) compares), and `pinned_digest` when a pin is declared |
+| `tools` | `list[object]` | Tools with `name`, `description`, `inputSchema`, `digest` (the SEP-1766 SHA-256 fingerprint of the tool's schema, the value [digest pinning](configuration.md#digest-pinning) compares; next to a three-digest pin, since 2.44.0, one digest over the three), and `pinned_digest` when a pin is declared |
 
 `pinned_digest` is the pin declared for the caller's tenant, or for all tenants, on this id or on the group member
 that served the listing; it is absent when none is. Under `digest_enforcement: warn` or `audit` a tool that drifted
-is listed and the two digests differ. Under `block` a drifted tool is not listed at all: a call of it is refused,
+is listed and the two digests differ, *since 2.44.0* also after a plain description change that
+[`description_changes: record`](configuration.md#classes-of-a-change) serves under `block`. Otherwise under `block` a drifted tool is not listed at all: a call of it is refused,
 and listing it would hand the model the drifted description. [`hangar_details`](#hangar_details) names it under
 `withheld_tools`. *Since 2.42.0* a tool whose upstream definition does not validate is not listed either, in every
 enforcement mode, and `hangar_details` names it the same way

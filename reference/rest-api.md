@@ -344,8 +344,9 @@ GET /mcp_servers/{mcp_server_id}/tools
 }
 ```
 
-`digest` is the tool's SHA-256 fingerprint as listed -- the value
-`mcp-hangar pin` computes. `pinned_digest` is present only when the tool has an
+`digest` is the tool's SHA-256 fingerprint as listed. *Since 2.44.0*, next to a
+three-digest pin, `digest` and `pinned_digest` are each one digest over the
+three, so the two can be compared. `pinned_digest` is present only when the tool has an
 all-tenants pin (`tool_projection.pins`); a per-tenant pin is not shown here.
 See [Digest Pinning](configuration.md#digest-pinning).
 
@@ -353,7 +354,10 @@ A tool a model is not shown is listed as its `name`, `digest`, `pinned_digest`
 when it has one, and `withheld`, with no `description` and no `inputSchema`:
 
 - `"digest_drift"` (2.30.0+): it drifted from a pin under
-  `digest_enforcement: block`, for any tenant;
+  `digest_enforcement: block`, for any tenant. *Since 2.44.0* also when its pin
+  names another upstream, and the entry has `change_class` when the change has a
+  [class](configuration.md#classes-of-a-change). A plain description change under
+  `description_changes: record` is not withheld;
 - `"withdrawn"` (2.34.2+): it is withdrawn for every tenant, on the server or a
   group that owns it, or `tool_projection.new_tools: withhold` is set and the
   pins do not admit it for every tenant. A tool pinned for some tenants only is
@@ -402,6 +406,9 @@ GET /mcp_servers/{mcp_server_id}/logs?lines={n}
   "count": 42
 }
 ```
+
+The server's own argument and `env` values are redacted (2.44.0+); see
+[Log Streaming](../guides/LOG_STREAMING.md#redaction).
 
 ### Get Tool Invocation History
 
@@ -735,6 +742,13 @@ GET /discovery/pending
 (its connection, metadata, mode and source), the value an approval binds to.
 The 16-character `fingerprint` does not bind.
 
+*Since 2.44.0* every value under `connection_info.env` reads `[REDACTED]`, for
+every caller. `connection_info.command` is whole only for a caller with
+`discovery:approve`. Anyone else gets the program alone and `argument_count`, and
+the same goes for the `mcp-hangar.io/command` annotation of a discovered pod.
+Before, both listings returned the whole command and the `env` values to every
+caller with `discovery:read`.
+
 ### List Quarantined MCP servers
 
 ```
@@ -827,7 +841,9 @@ the registrations a persistence backend keeps across a restart -- redacted.
 *Since 2.34.2* the redaction reaches every level: a value under a sensitive key
 name (`env` entries such as `API_KEY` or `DB_PASSWORD` included) and a
 credential-shaped value are replaced. Before 2.34.2 only top-level keys were
-checked, so every server's `env` was served as stored. It is not the running
+checked, so every server's `env` was served as stored. *Since 2.44.0* a
+`command` is its program alone, and `argument_count` says how many arguments
+follow; before, the arguments were served. It is not the running
 configuration: on a gateway
 without a durable persistence backend it answers `{"config": {}}`. For the
 running state use [Export Config](#export-config).
@@ -867,7 +883,10 @@ there is no way to point it at another one over HTTP.
 POST /config/export
 ```
 
-Serializes current in-memory state to YAML.
+Serializes current in-memory state to YAML. *Since 2.44.0* a server's `command`
+is exported as its program and `argument_count`, so an export does not restore
+it. Take the commands from your configuration file or from
+[Backup Config](#backup-config), whose file holds them whole.
 
 **Response 200:**
 
@@ -919,7 +938,9 @@ Compares on-disk configuration with current in-memory state. *Since 2.34.2*
 both sides are redacted as [Get Config](#get-config) redacts, before the diff
 is computed, so neither `diff` nor `on_disk` nor `in_memory` carries a secret
 value. Before, the on-disk side was served after `${VAR}` interpolation,
-secrets included.
+secrets included. *Since 2.44.0* a command is its program and `argument_count`
+here too. When only the text of an argument changed, `has_diff` is `true` and
+`diff` is empty.
 
 **Response 200:**
 

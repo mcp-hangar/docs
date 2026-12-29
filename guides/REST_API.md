@@ -127,11 +127,11 @@ A caller whose principal has a `tenant_id` gets its own view of a group from the
 
 | Method | Path | Description |
 | -------- | ------ | ------------- |
-| `GET` | `/api/config` | Get the durable server records, secrets redacted |
+| `GET` | `/api/config` | Get the durable server records, secrets redacted, commands without their arguments |
 | `POST` | `/api/config/reload` | Trigger hot-reload from disk |
-| `POST` | `/api/config/export` | Export current state as YAML |
+| `POST` | `/api/config/export` | Export current state as YAML; a command is its program and `argument_count`, so it is not a backup |
 | `POST` | `/api/config/backup` | Create a rotating config backup |
-| `GET` | `/api/config/diff` | Diff on-disk vs in-memory configuration, secrets redacted |
+| `GET` | `/api/config/diff` | Diff on-disk vs in-memory configuration, secrets and arguments left out |
 
 ### System
 

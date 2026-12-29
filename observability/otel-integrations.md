@@ -79,6 +79,7 @@ shows how to read both.
 | `mcp.enforcement.violation_type` | string | Violation category: `egress_undeclared`, `tool_schema_drift`, `resource_limit_exceeded` |
 | `mcp.enforcement.egress_destination` | string | Destination involved in egress violation (host:port) |
 | `mcp.enforcement.violation_count` | int | Accumulated violations for this MCP server in this session |
+| `hangar.pin.change_class` | string | How the called tool changed from its pin, on `batch.call.<tool>`: `upstream`, `structural`, `description_cue` or `description_plain` (since 2.44.0). Absent when the tool matches its pin or the change has no [class](../reference/configuration.md#classes-of-a-change) |
 | `hangar.l7.verdict` | string | L7 egress policy verdict on `batch.call.<tool>`: `allow`, `audit_observed`, `deny`, `require_approval`, `approval_honored` |
 | `hangar.l7.mode` | string | L7 policy mode: `audit`, `enforce` |
 | `hangar.l7.rule_kind` | string | The part of the policy the verdict rests on: `tool`, `argument`, `header`. A default-action verdict reads `tool` |

@@ -637,6 +637,17 @@ here brings the tool back; fix the definition at the upstream. `mcp-hangar pin
 [Front-Door Mode](../guides/FRONT_DOOR.md#a-tool-whose-definition-does-not-validate)
 and the [2.42.0 upgrade note](../upgrade.md#a-tool-whose-definition-does-not-validate-is-withheld-including-fields-a-pin-does-not-serve).
 
+Pins are independent per MCP server, and resolution is narrowest first: a pin
+declared for the calling tenant wins over one declared for all tenants.
+
+**A per-tenant pin needs authentication.** The tenant id reaches the enforcement
+path from the authenticated principal and from nowhere else, so on a gateway
+with `auth.enabled: false` every caller is anonymous, carries no tenant, and
+matches no per-tenant pin -- drift stays computable and nothing stops it. Since
+v2.6.0 that configuration **refuses to start**, naming the pins it found and the
+auth setting that makes them unmatchable. Use `tool_projection.pins` to pin
+without authentication; it holds every caller, including an anonymous one.
+
 ### Classes of a change
 
 *Since 2.44.0* a tool that differs from its three-digest pin gets one class, the
@@ -666,17 +677,6 @@ both sides, and `refused` says whether the change was refused.
 `hangar.pin.change_class`. The answer to the client names neither. A
 single-digest or unreadable pin gets no class, except `upstream` for a single
 digest whose server moved.
-
-Pins are independent per MCP server, and resolution is narrowest first: a pin
-declared for the calling tenant wins over one declared for all tenants.
-
-**A per-tenant pin needs authentication.** The tenant id reaches the enforcement
-path from the authenticated principal and from nowhere else, so on a gateway
-with `auth.enabled: false` every caller is anonymous, carries no tenant, and
-matches no per-tenant pin -- drift stays computable and nothing stops it. Since
-v2.6.0 that configuration **refuses to start**, naming the pins it found and the
-auth setting that makes them unmatchable. Use `tool_projection.pins` to pin
-without authentication; it holds every caller, including an anonymous one.
 
 ### Re-checking pins against the upstream
 

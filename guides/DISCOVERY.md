@@ -465,8 +465,9 @@ quarantine, when it failed validation (`hangar_quarantine`,
 waits in the same places while the running definition keeps running.
 
 *Since 2.44.0* the REST listings redact every `env` value, and show the whole
-`command` only to a caller with `discovery:approve`; anyone else sees the program
-and `argument_count`.
+`command` only to a caller with `discovery:approve` that is not confined to one
+tenant; anyone else sees the program and `argument_count`. With authentication
+disabled every caller sees the whole command.
 
 *Since 2.34.4* every listing shows a `definition_digest`, the full SHA-256 of
 the definition. A source re-reports its definition every cycle, so pass the

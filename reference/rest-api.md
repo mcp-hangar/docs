@@ -744,8 +744,10 @@ The 16-character `fingerprint` does not bind.
 
 *Since 2.44.0* every value under `connection_info.env` reads `[REDACTED]`, for
 every caller. `connection_info.command` is whole only for a caller with
-`discovery:approve`. Anyone else gets the program alone and `argument_count`, and
-the same goes for the `mcp-hangar.io/command` annotation of a discovered pod.
+`discovery:approve` that is not confined to one tenant. Anyone else gets the
+program alone and `argument_count`, and the same goes for the
+`mcp-hangar.io/command` annotation of a discovered pod. With authentication
+disabled every caller gets the whole command.
 Before, both listings returned the whole command and the `env` values to every
 caller with `discovery:read`.
 

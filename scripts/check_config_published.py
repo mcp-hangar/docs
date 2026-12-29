@@ -68,6 +68,10 @@ MIN_EXPECTED_BLOCKS = 60
 
 REFUSED_RE = re.compile(r"^\s*<!--\s*config-check:\s*refused\s+(.+?)\s*-->\s*$")
 
+#: `${NAME}` with no default. *Since 2.44.0* `config check` resolves it as the boot
+#: does, so a block needs the variable its page tells the reader to set.
+UNSET_VAR_RE = re.compile(r"\$\{([A-Za-z_][A-Za-z0-9_]*)\}")
+
 #: A `text` fence, indented when it sits in a list item.
 TEXT_FENCE_RE = re.compile(r"^[ \t]*```text\n(.*?)^[ \t]*```", re.S | re.M)
 
@@ -123,6 +127,11 @@ def complete_configs(text: str):
             yield lineno, body, refused_text(text, match.start())
 
 
+def placeholder_env(body: str) -> dict[str, str]:
+    """A value for each `${NAME}` in *body*, which stands for the reader's own."""
+    return dict.fromkeys(UNSET_VAR_RE.findall(body), "placeholder")
+
+
 def flat(output: str) -> str:
     return " ".join(output.split())
 
@@ -147,6 +156,9 @@ def selftest() -> int:
     assert got[2] == ("d", None), "the refused marker covers one fence, not the next"
     assert got[3] == ("e", None), "prose between the marker and the fence ends it"
     assert flat("a\n  b   c\n") == "a b c"
+    assert placeholder_env("a: ${TOKEN}\nb: ${HOST:-x}\nc: $5\n") == {"TOKEN": "placeholder"}, (
+        "a variable with no default gets a value, one with a default keeps it"
+    )
     quoted = (
         "- It refuses:\n\n  ```text\n  mcp_servers.pay is served on a front door (tool_access.mode: front_door)"
         " and has not chosen which of its tools are projected under their own\n  names. ...\n  ```\n\n"
@@ -177,12 +189,12 @@ class Runner:
         # caller's is picked up by a command that falls back to it.
         self.home = home
 
-    def __call__(self, *args: str) -> tuple[int, str]:
+    def __call__(self, *args: str, env: dict[str, str] | None = None) -> tuple[int, str]:
         result = subprocess.run(
             [str(self.binary), *args],
             capture_output=True,
             text=True,
-            env=self.env,
+            env={**(env or {}), **self.env},
             cwd=self.home,
             stdin=subprocess.DEVNULL,
             timeout=180,
@@ -202,7 +214,7 @@ def check_blocks(root: Path, run: Runner, work: Path) -> tuple[int, list[str]]:
             checked += 1
             path = work / f"block-{checked}.yaml"
             path.write_text(body)
-            code, output = run("config", "check", str(path))
+            code, output = run("config", "check", str(path), env=placeholder_env(body))
             if refused is None and code != 0:
                 problems.append(f"{rel}:{lineno}: refused by the published wheel: {output}")
             elif refused is not None and code != 1:

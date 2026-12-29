@@ -16,11 +16,19 @@ fragment that happens to follow the product name. A gate that noisy is turned
 off within a week, so the command must sit where a command sits: at the start of
 a line, or after a shell operator.
 
+It also checks that every shell fence under `getting-started/` can be pasted. An
+interactive zsh, the macOS default, does not treat `#` as a comment: an
+apostrophe in one opens a quote and the shell waits at `quote>`, and a comment
+after a command becomes its arguments (mcp-hangar/docs#738). So a comment there
+fails, and so does a `$ ` prompt, which no shell runs. A `#` in a heredoc, in
+quotes or inside a word is not a comment.
+
 Usage:
     python scripts/check_cli.py [--source PATH] [--docs PATH] [--quiet]
 
 Source path resolution order: --source, $MCP_HANGAR_SRC, ../mcp-hangar.
-Exit code 0 = clean, 1 = a command the CLI does not have, 2 = bad invocation.
+Exit code 0 = clean, 1 = a command the CLI does not have or a block that does
+not paste, 2 = bad invocation.
 """
 
 from __future__ import annotations
@@ -97,6 +105,62 @@ def bash_blocks(text: str):
         buf.append(line)
 
 
+#: The pages a new user pastes from.
+PASTE_DIR = "getting-started"
+
+HEREDOC_RE = re.compile(r"<<(-?)\s*([\"']?)(\w+)\2")
+
+
+def unpasteable_lines(block: str):
+    """Yield each line of a shell block that has a comment or starts with a `$ ` prompt."""
+    quote, heredocs = "", []
+    for line in block.splitlines():
+        if heredocs:
+            dash, word = heredocs[0]
+            if (line.lstrip("\t") if dash else line) == word:
+                heredocs.pop(0)
+            continue
+        if not quote and line.lstrip().startswith("$ "):
+            yield line
+            continue
+        i = 0
+        while i < len(line):
+            char = line[i]
+            if quote:
+                if char == "\\" and quote == '"':
+                    i += 1
+                elif char == quote:
+                    quote = ""
+            elif char == "\\":
+                i += 1
+            elif char in "\"'":
+                quote = char
+            elif char == "#" and (i == 0 or line[i - 1] in " \t;|&()"):
+                yield line
+                break
+            elif (match := HEREDOC_RE.match(line, i)) and line[i - 1 : i] != "<":
+                heredocs.append((match.group(1), match.group(3)))
+                i = match.end() - 1
+            i += 1
+
+
+def check_the_scanner() -> None:
+    """Run on every call: a scanner that stops seeing comments would pass every page."""
+    for block, expected in (
+        ("# the installer's Python\nls", 1),
+        ("ls  # list", 1),
+        ("$ ls\nout", 1),
+        ("cat <<'EOF'\n# in the file\nEOF\nls # after", 1),
+        ("cat <<EOF > a\n# it's\nEOF", 0),
+        ("grep x <<< y # here-string", 1),
+        ("echo 'a # b' \"it's # c\" \\# ${#x} a#b", 0),
+        ("echo 'one\n# two'", 0),
+    ):
+        found = list(unpasteable_lines(block))
+        if len(found) != expected:
+            sys.exit(f"error: the comment scanner is broken: {block!r} gave {found}")
+
+
 def iter_docs(root: Path):
     for f in sorted(root.rglob("*.md")):
         if any(seg in {".git", "node_modules"} for seg in f.parts):
@@ -113,6 +177,7 @@ def main() -> int:
     parser.add_argument("--quiet", action="store_true", help="Only print problems.")
     args = parser.parse_args()
 
+    check_the_scanner()
     source = resolve_source(args.source)
     docs = Path(args.docs).expanduser().resolve()
     top, pairs = command_set(source)
@@ -125,10 +190,17 @@ def main() -> int:
 
     problems: list[str] = []
     cited = 0
+    pasted = 0
     for doc in iter_docs(docs):
         rel = doc.relative_to(docs)
         text = doc.read_text(encoding="utf-8", errors="ignore")
         for block in bash_blocks(text):
+            if rel.parts[0] == PASTE_DIR:
+                pasted += 1
+                problems += [
+                    f"{rel}: a comment or prompt breaks a paste into zsh: {line.strip()}"
+                    for line in unpasteable_lines(block)
+                ]
             for cmd, sub in INVOCATION_RE.findall(block):
                 cited += 1
                 if cmd not in top:
@@ -141,17 +213,22 @@ def main() -> int:
         print(f"docs:   {docs}")
         print(f"source: {source}")
         print(f"commands: {sorted(top)}")
-        print(f"cited in bash blocks: {cited}\n")
+        print(f"cited in bash blocks: {cited}")
+        print(f"blocks checked for a comment or prompt: {pasted}\n")
 
     if cited == 0:
         print("FAIL: no `mcp-hangar` invocation found in any bash block -- extraction is broken.")
         return 1
 
+    if pasted == 0:
+        print(f"FAIL: no shell block found under {PASTE_DIR}/ -- extraction is broken.")
+        return 1
+
     if not problems:
-        print(f"OK: all {cited} CLI invocations name a real command.")
+        print(f"OK: all {cited} CLI invocations name a real command, and all {pasted} {PASTE_DIR} blocks paste.")
         return 0
 
-    print(f"FAIL: {len(problems)} invocation(s) name something the CLI does not have:\n")
+    print(f"FAIL: {len(problems)} problem(s) in shell blocks:\n")
     for p in sorted(set(problems)):
         print(f"  {p}")
     return 1

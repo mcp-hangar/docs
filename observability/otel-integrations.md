@@ -1,6 +1,6 @@
 # OpenTelemetry Integrations
 
-Hangar is **the MCP gateway** that pins every tool, holds risky calls for approval, and enforces egress policy. It is not an observability
+Hangar is **the MCP gateway** that refuses pinned tools when they change, holds the calls you choose for approval, and controls server egress on Kubernetes. It is not an observability
 platform. Hangar exports governance telemetry -- enforcement decisions, MCP server
 lifecycle events, capability violations, and identity-aware audit trails -- through
 the OpenTelemetry (OTEL) interoperability contract. Partner backends visualize it.

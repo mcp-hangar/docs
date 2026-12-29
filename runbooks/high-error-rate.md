@@ -4,8 +4,9 @@
 
 ## What it means
 
-`rate(mcp_hangar_tool_call_errors_total) / rate(mcp_hangar_tool_calls_total)` is above 10%:
-a large fraction of proxied tool calls are failing. Both are labelled by the server that
+`rate(mcp_hangar_tool_call_errors_total) / rate(mcp_hangar_tool_calls_total{status=~"success|error"})`
+is above 10%: a large fraction of proxied tool calls are failing. A call the upstream answered
+with a request for input (`status="input_required"`, since 2.43.0) counts on neither side. Both are labelled by the server that
 took the call, the member for a call to a group. A call refused by a batch gate is in neither.
 
 ## Impact
@@ -17,7 +18,7 @@ Clients see failures on a significant share of calls; degraded, not down.
 ```promql
 topk(10, sum by (mcp_server, error_type) (rate(mcp_hangar_tool_call_errors_total[5m])))
 sum by (mcp_server) (rate(mcp_hangar_tool_call_errors_total[5m]))
-  / sum by (mcp_server) (rate(mcp_hangar_tool_calls_total[5m]))
+  / sum by (mcp_server) (rate(mcp_hangar_tool_calls_total{status=~"success|error"}[5m]))
 ```
 
 Isolate: is it one server (`mcp_server` label) or one class (`error_type`)? `error_type`

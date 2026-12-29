@@ -141,9 +141,16 @@ MCP Hangar exports Prometheus metrics at `/metrics`. All metrics use the `mcp_ha
 
 | Metric | Type | Labels | Description |
 | -------- | ------ | -------- | ------------- |
-| `mcp_hangar_tool_calls_total` | Counter | MCP server, tool, status | Total tool invocations |
-| `mcp_hangar_tool_call_duration_seconds` | Histogram | MCP server, tool | Invocation latency of **successful** calls (buckets: 0.001-30s). A failed call is not observed; it is counted in `mcp_hangar_tool_call_errors_total` |
+| `mcp_hangar_tool_calls_total` | Counter | MCP server, tool, status | Total tool invocations. `status` is `success`, `error` or, since 2.43.0, `input_required` |
+| `mcp_hangar_tool_call_duration_seconds` | Histogram | MCP server, tool | Invocation latency of **successful** calls (buckets: 0.001-30s). A failed call is not observed; it is counted in `mcp_hangar_tool_call_errors_total`. A call counted as `input_required` is observed |
 | `mcp_hangar_tool_call_errors_total` | Counter | MCP server, tool, error_type | Failed invocations by error type |
+
+*Since 2.43.0* `status="input_required"` counts a call the upstream answered with
+a request for input, a SEP-2322 `InputRequiredResult`, instead of the tool's
+result. It is neither a success nor an error: divide by
+`status=~"success|error"` in a success or error rate. The retry that carries the
+answers is a call of its own and gets its own status. Before 2.43.0 such a call
+was counted as `success`.
 
 **Example queries:**
 
@@ -151,11 +158,11 @@ MCP Hangar exports Prometheus metrics at `/metrics`. All metrics use the `mcp_ha
 # Tool call rate by mcp_server
 sum(rate(mcp_hangar_tool_calls_total[5m])) by (mcp_server)
 
-# P95 latency by tool (successful calls only)
+# P95 latency by tool (failed calls are not observed)
 histogram_quantile(0.95, sum(rate(mcp_hangar_tool_call_duration_seconds_bucket[5m])) by (le, tool))
 
 # Error rate
-sum(rate(mcp_hangar_tool_call_errors_total[5m])) / sum(rate(mcp_hangar_tool_calls_total[5m]))
+sum(rate(mcp_hangar_tool_call_errors_total[5m])) / sum(rate(mcp_hangar_tool_calls_total{status=~"success|error"}[5m]))
 ```
 
 #### Batch Invocations
@@ -653,7 +660,7 @@ it off.
 
 Events exported:
 
-- `ToolInvocationCompleted` / `ToolInvocationFailed` -- with MCP server, tool, status, duration, caller identity, cost attribution
+- `ToolInvocationCompleted` / `ToolInvocationFailed` -- with MCP server, tool, status, duration, caller identity, cost attribution. Since 2.43.0 a completed event whose upstream asked for input has `mcp.tool.status=input_required`
 - `ToolCallRefused` -- a call a control refused, with `mcp.tool.status=denied` and the refusing gate and reason
 - `McpServerStateChanged` -- with MCP server, from_state, to_state
 
@@ -774,7 +781,8 @@ processor in front of Langfuse.
 
 ### Structured Logging
 
-MCP Hangar uses structlog for structured JSON logging:
+MCP Hangar uses structlog for structured JSON logging. This `DEBUG` line
+closes a batch:
 
 ```json
 {
@@ -785,7 +793,7 @@ MCP Hangar uses structlog for structured JSON logging:
   "cancelled": 0,
   "elapsed_ms": 31.86,
   "event": "batch_completed",
-  "level": "info",
+  "level": "debug",
   "logger": "mcp_hangar.server.tools.batch.executor",
   "timestamp": "2026-10-04T18:13:55.558790Z",
   "service": "mcp-hangar",
@@ -793,6 +801,14 @@ MCP Hangar uses structlog for structured JSON logging:
   "span_id": "bb0058b16848f4e0"
 }
 ```
+
+At the default `INFO` level a successful front-door `tools/call` writes three
+lines: the `AuthenticationSucceeded` and `AuthorizationGranted` `domain_event`
+lines, and `front_door_tool_call` with the tool, the outcome, the principal,
+the tenant and `duration_ms`. Every front-door call runs as a batch of one, so
+`batch_completed` and the `BatchInvocationRequested`, `BatchCallCompleted` and
+`BatchInvocationCompleted` events are logged at `DEBUG`, for a multi-call
+`hangar_call` too. A failed call still writes its `WARNING` line.
 
 ### Configuration
 
@@ -915,7 +931,7 @@ avg_over_time(up{job="mcp-hangar"}[30d])
 # Error budget remaining
 1 - (
   sum(increase(mcp_hangar_tool_call_errors_total[30d]))
-  / sum(increase(mcp_hangar_tool_calls_total[30d]))
+  / sum(increase(mcp_hangar_tool_calls_total{status=~"success|error"}[30d]))
 ) / 0.01
 
 # P95 latency

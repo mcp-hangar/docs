@@ -394,7 +394,15 @@ Auth events are emitted as domain events and can be monitored:
 - `AuthorizationDenied` - Access denied
 - `AuthorizationGranted` - Access granted
 
-These are logged and can be sent to your observability stack.
+Each event is logged as a `domain_event` line at `INFO` and can be sent to
+your observability stack. On a successful OIDC/JWT authentication the
+`AuthenticationSucceeded` line, with its `tenant_id`, is the one `INFO` record:
+the authenticator's `jwt_authenticated` line (`issuer`, `source_ip`) and the
+middleware's `authentication_succeeded` line (`auth_method`, `source_ip`) are
+logged at `DEBUG`. Set `MCP_LOG_LEVEL=DEBUG` to get them back. An API-key
+caller also gets `api_key_authenticated` at `INFO`. Nothing on the failure
+path moves to `DEBUG`: a failed authentication writes `AuthenticationFailed`
+and the authenticator's own failure lines at their usual levels.
 
 ## Troubleshooting
 

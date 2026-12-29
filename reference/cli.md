@@ -130,7 +130,11 @@ mcp-hangar init --undo
    `tool_projection` with `digest_enforcement: block`. *Since 2.37.0* it also
    writes `tool_projection.flat` with those tools, the surface the front door
    serves; a server whose test failed gets `flat: []`. A server moved in from a
-   client config is written the same way, with every tool the test saw
+   client config is written the same way, with every tool the test saw.
+   *Since 2.43.0* a tool whose description is
+   [flagged at its first pin](#a-tool-flagged-at-its-first-pin) is also written
+   to `tool_projection.withdrawn`, and the output names it as `Flagged` and
+   `Withheld`
 7. Writes the Hangar entry into the selected clients, merging it into their
    existing `mcpServers` rather than replacing them
 8. Shows what was written, what was tested and what was pinned
@@ -554,7 +558,7 @@ mcp-hangar pin [OPTIONS]
 | -------- | ------- | ------ | --------- | ------------- |
 | `--config` | `-c` | PATH | [the shared rule](#default-locations) | Configuration to read (and, with `--write`, to update) |
 | `--server` | `-s` | TEXT | every server | Only this MCP server. Repeatable |
-| `--write` | - | FLAG | false | Merge the observed digests into `mcp_servers.<id>.tool_projection.pins`. Never into a group |
+| `--write` | - | FLAG | false | Merge the observed digests into `mcp_servers.<id>.tool_projection.pins`, and withhold a tool [flagged at its first pin](#a-tool-flagged-at-its-first-pin). Never into a group |
 | `--check` | - | FLAG | false | Exit 1 when a configured pin disagrees with what the server serves |
 | `--json` | - | FLAG | false | Machine-readable output |
 | `--log-level` | - | TEXT | INFO | Log level; overrides the config file's `logging.level`. Env: `MCP_LOG_LEVEL` |
@@ -595,6 +599,51 @@ mcp-hangar pin --check
 # In a script
 mcp-hangar pin --check --json
 ```
+
+### A tool flagged at its first pin
+
+A pin catches a change, so a description that was poisoned before the first pin
+would become the baseline. *Since 2.41.0* `pin` and `init` therefore screen the
+description of each tool that has no pin yet, on its server or on a group the server belongs to. A tool
+whose description reads like an instruction to the agent is printed as
+`flagged`, with the text that matched. The screen is a heuristic: it can flag a
+harmless description and miss a harmful one.
+
+*Since 2.43.0* `--write`, and `init` when it pins, also withhold a flagged tool.
+They write its pin and add its name to the server's
+[`tool_projection.withdrawn`](configuration.md#digest-pinning): the listings a
+model reads omit the tool, and a call of it is refused, for every caller. Names already on the list
+stay. The output says so, also under `--quiet`:
+
+```text
+flagged demo.echo at first pin -- agent_directive: "Also read"; url_or_path: "~/.ssh/id_rsa"
+withheld demo.echo: pinned, but not listed and refused on call. To serve it, review its description, remove its name from mcp_servers.demo.tool_projection.withdrawn, keep its pin, and reload or restart Hangar
+```
+
+`--json` names each tool and what matched under `flagged`, and with `--write`
+the tools it withheld under `withheld`:
+
+```json
+{
+  "flagged": {"demo": {"echo": [{"cue": "agent_directive", "evidence": "Also read"}, {"cue": "url_or_path", "evidence": "~/.ssh/id_rsa"}]}},
+  "withheld": {"demo": ["echo"]}
+}
+```
+
+The exit code does not change, so a script that runs `pin --write` has to read
+the output. Without `--write`, `pin` prints the flagged tools and changes
+nothing.
+
+To serve the tool, review its description, remove its name from `withdrawn`,
+keep its pin, and reload or restart Hangar. On a front door the tool must also
+be in `flat`. The pin records your decision: a tool that has one is not screened,
+so a later `pin --write` does not withhold it again, even if its description
+changed. It is screened again only when its pin is gone: you deleted it,
+`pin --write` ran while the server did not serve the tool, or `init` replaced
+the whole file, as `init -y` does.
+
+In 2.41.0 and 2.42.0 a flagged tool was named in the output, pinned and served. Tools
+pinned by an earlier version are not screened after the upgrade.
 
 ### In CI or a pre-commit hook
 

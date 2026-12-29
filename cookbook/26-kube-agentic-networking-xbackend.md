@@ -1,6 +1,6 @@
 # 26 -- Hangar as the XBackend behind kube-agentic-networking
 
-<!-- verified-against: 2.42.0 -->
+<!-- verified-against: 2.44.0 -->
 
 > **Prerequisite:** [16 -- Front-Door Multi-Tenant](16-front-door-multi-tenant.md), [18 -- Per-Tenant Digest Pins](18-tenant-digest-pins.md)
 > **You will need:** MCP Hangar 2.40.0; [kube-agentic-networking](https://github.com/kubernetes-sigs/kube-agentic-networking) v0.2.0 with its reference controller built from the `v0.2.0` tag (commit `cff53a3`), because the tag's `k8s/deploy/deployment.yaml` pulls the controller image tagged `main`; Kubernetes 1.35 with Pod certificates and cluster trust bundles enabled, set up as the project's `dev/ci/setup-cluster.sh` does; an OIDC issuer that puts a `tenant_id` claim in its tokens
@@ -93,8 +93,13 @@ mcp_servers:
 ```
 
 Run `mcp-hangar pin --write` against the real upstream to add `pins:` to the
-`records` entry; without pins there is nothing to withhold on drift. Then load
-the file with
+`records` entry; without pins there is nothing to withhold on drift. Run it from
+the release the Deployment below runs. From 2.44.0 `pin` writes three digests for
+each tool, and an older gateway reads such a pin as unreadable and withholds the
+tool. From 2.43.0 `pin --write` also withholds a tool whose description reads
+like an instruction to the agent
+([why](../reference/cli.md#a-tool-flagged-at-its-first-pin)), so read its output.
+Then load the file with
 `kubectl -n agent-gateway create configmap hangar-config --from-file=config.yaml`.
 
 The Deployment passes the gateway's address in `MCP_TRUSTED_HOSTS`. The gateway

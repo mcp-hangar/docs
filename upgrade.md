@@ -34,12 +34,14 @@ of them: it is read as before and does not warn.
 A pin can now be a mapping instead of a single SHA-256:
 
 ```yaml
-tool_projection:
-  pins:
-    read_item:
-      structure: <sha256>
-      description: <sha256>
-      annotations: <sha256>
+mcp_servers:
+  demo:
+    tool_projection:
+      pins:
+        read_item:
+          structure: <sha256>
+          description: <sha256>
+          annotations: <sha256>
 ```
 
 Nothing changes until you write one, by hand or with `mcp-hangar pin`. A single-digest pin keeps its value and its behaviour, and nothing converts it for you. Before you write the first mapping:

@@ -425,6 +425,9 @@ GET /mcp_servers/{mcp_server_id}/tools/history?limit={n}&from_position={pos}
 ```
 
 Each entry is a `ToolInvocationCompleted` or `ToolInvocationFailed` event.
+Since 2.43.0 a completed event has an `outcome`: `success`, or `input_required`
+when the upstream answered with a request for input. An event stored by an
+earlier version reads as `success`.
 `total` counts the entries returned, not every invocation in the stream; page
 on with `from_position`.
 

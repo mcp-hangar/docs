@@ -37,9 +37,9 @@ Three optional dependencies are load-bearing, and a plain `pip install
 mcp-hangar` installs none of them:
 
 ```bash
-pip install "mcp-hangar[postgres]"      # persistence.backend: postgresql
-pip install "mcp-hangar[kubernetes]"    # the kubernetes discovery source
-pip install "mcp-hangar[redis]"         # truncation.cache_driver: redis
+pip install "mcp-hangar[postgres]"
+pip install "mcp-hangar[kubernetes]"
+pip install "mcp-hangar[redis]"
 ```
 
 `[postgres]` brings the PostgreSQL driver, so it is required for
@@ -60,7 +60,7 @@ that ingest from it) finds it there by name and installs the same PyPI
 distribution as above, started over stdio:
 
 ```bash
-uvx mcp-hangar          # what the registry entry describes
+uvx mcp-hangar
 ```
 
 The entry names a package, not a service. There is no hosted Hangar to connect
@@ -130,10 +130,10 @@ first — there are two changes that need a decision before you upgrade, not
 after: Slack approval delivery now needs an adapter you run yourself, and
 approval resolution is authorized.
 
-To stay on the older line while you plan that work, pin it:
+To stay on the older line, 1.6.x, while you plan that work, pin it:
 
 ```bash
-pip install "mcp-hangar>=1.6,<2"      # the 1.6.x line
+pip install "mcp-hangar>=1.6,<2"
 ```
 
 The 1.6.x line receives no new features. `--pre` is no longer needed for the v2
@@ -162,13 +162,10 @@ pip install -e .
 ```bash
 git clone https://github.com/mcp-hangar/mcp-hangar.git
 cd mcp-hangar
-
-# Install with dev dependencies
 pip install -e ".[dev]"
-
-# Or the same pip install through make
-make setup
 ```
+
+`make setup` runs the same `pip install`.
 
 ## Docker
 
@@ -190,8 +187,6 @@ Save it in the current directory, then:
 
 ```bash
 docker pull ghcr.io/mcp-hangar/mcp-hangar:latest
-
-# Run with config
 docker run --rm -p 8080:8080 -v "$(pwd)/config.yaml:/app/config.yaml:ro" \
   ghcr.io/mcp-hangar/mcp-hangar:latest
 ```

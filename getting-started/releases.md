@@ -312,11 +312,16 @@ SDK's `Task*` types are the SEP-1686 generation and shipped **unchanged in
 [ADR-015](../adr/ADR-015-vendored-task-wire.md). You can build against the
 reshaped Tasks calls now.
 
-Install it:
+Install the newest stable release:
 
 ```bash
-pip install mcp-hangar                # the newest stable release
-pip install "mcp-hangar==2.24.0"      # pin it explicitly
+pip install mcp-hangar
+```
+
+Or pin one explicitly:
+
+```bash
+pip install "mcp-hangar==2.24.0"
 ```
 
 Watch the [Releases page](https://github.com/mcp-hangar/mcp-hangar/releases) for

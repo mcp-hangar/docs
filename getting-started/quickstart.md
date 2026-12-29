@@ -39,9 +39,11 @@ upstream that rewrites its own tool description on request. Run this where your
 project's `.mcp.json` is; it adds a `demo` entry, or creates the file if there
 is none.
 
+The demo needs the `mcp` SDK, which the installer's Python has. If you installed
+with `pip`, put the Python you installed into in place of
+`.mcp-hangar/venv/bin/python`, here and in step 4.
+
 ```bash
-# the demo needs the mcp SDK, which the installer's Python has (if you installed
-# with pip, put the Python you installed into in place of $HOME/.mcp-hangar/venv/bin/python)
 git clone https://github.com/mcp-hangar/mcp-hangar
 "$HOME/.mcp-hangar/venv/bin/python" - <<'PY'
 import json, os, pathlib
@@ -61,9 +63,22 @@ working directory, not from this one.
 
 ## 3. Put your servers behind Hangar
 
+Run one of these, not both. For Claude Code or Claude Desktop:
+
 ```bash
 mcp-hangar init -y
 ```
+
+For Cursor:
+
+```bash
+mcp-hangar init -y --client claude-code-project --client cursor
+```
+
+Without `--client`, `init` writes only the client files that exist, so a Cursor
+that never had an MCP server would be left out. Naming it creates
+`~/.cursor/mcp.json`; `claude-code-project` is the `.mcp.json` from step 2, where
+the demo is.
 
 `init` finds your MCP clients and starts each server they list once. While it
 is up, `init` records a **digest pin** for every tool it serves, then moves the
@@ -87,8 +102,11 @@ mcp_servers:
     args: [/home/you/project/mcp-hangar/examples/rugpull/server.py]
     tool_projection:
       pins:
-        echo: 9dfbdb2b090ed07a9b41c227a9bc9a62332687c7a1f67bda316e044000f9ae0e
-      upstream: stdio:python:c0febcf3c496d3ee
+        echo:
+          structure: 5a7c572d942884dc60ffffcd8ed79774f785a89a0005cc9bfb569bac5a4213d8
+          description: 154d65d3a5b2b5e71b01b1e62a7417b232c56cc2261e14bd1cdd4b8861ac43ac
+          annotations: 44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a
+      upstream: stdio:python:3dc5bc5462fa1dd9
       flat: [echo]
 tool_access:
   mode: front_door
@@ -110,20 +128,23 @@ Four settings are doing the work:
   under their own names. `init` writes every tool it saw; remove one to stop
   serving it. Since 2.37.0 every server needs the key on a front door, and a
   tool it does not list cannot be called through Hangar at all.
-- `tool_projection.pins` — the SHA-256 of each tool's name, description and
-  schemas, as they were when `init` started the server. This is what "changed
-  underneath you" is measured against. The digests on this page
-  come from 2.43.0; a release with another MCP SDK can compute different ones.
+- `tool_projection.pins` — three SHA-256 digests per tool, as it was when `init`
+  started the server: `structure` covers its name and schemas, the other two its
+  description and annotations. This is what "changed underneath you" is measured
+  against. The digests on this page come from 2.44.0; a release with another MCP
+  SDK can compute different ones, and before 2.44.0 a pin was a single digest.
 - `auth.stdio.principal` — who the caller is. A stdio server is not listening on
   anything, so the process that spawned it (your client, run by you) is the
   trust boundary. Nothing is checked; the declaration is what makes per-caller
   policy and pins apply at all.
 
-**Restart your MCP client** so it picks up the new entry, and ask it to call
-`echo`. It works, and so do the tools of the servers you already had: they are
-where they were, with Hangar in the path of every call to them. Nothing about
-that looks different. That is the point: enforcement is invisible until
-something changes.
+**Restart your MCP client** so it picks up the new entry. Claude Code, started in
+this directory, reports `New MCP server found in this project: mcp-hangar`: choose
+`Use this MCP server`, because the preselected answer is to continue without it.
+Then ask it to call `echo`. It works, and so do the tools of the servers you
+already had: they are where they were, with Hangar in the path of every call to
+them. Nothing about that looks different. That is the point: enforcement is
+invisible until something changes.
 
 When your client lists no MCP servers at all, `-y` installs the starter bundle
 (`filesystem`, `fetch`, `memory`) instead, and asks nothing, so `filesystem` is
@@ -161,30 +182,40 @@ well type in by hand:
 
 Restart the client once more. `echo` is gone from the tool list: on the front
 door a tool whose digest no longer matches its pin is withheld, so the new
-description never reaches the model. Ask for `echo` anyway — a client that
-cached the old list will try it — and the call comes back as an error, from
-Hangar, before the server is asked:
+description never reaches the model. What a call of `echo` gets now depends on
+the list your client holds:
 
-```text
-Tool 'echo' not found
-```
+- After the restart it holds the new one, without `echo`, and sends nothing to
+  Hangar. If the model tries the name anyway, Claude Code answers by itself:
 
-It is the same answer as for a name that does not exist, so the client learns
-nothing about what is being withheld. `hangar_details demo` names it, with the
-reason:
+  ```text
+  Error: No such tool available: mcp__mcp-hangar__echo
+  ```
 
-```text
-"withheld_tools": [{"name": "echo", "reason": "digest_drift", ...}]
-```
+- A session you left open during the change can still hold the old one and send
+  the call. Once Hangar has loaded the change and withheld the tool, the error
+  comes from Hangar:
 
-The refused call is in the event store too, and `why` reads it:
+  ```text
+  Tool 'echo' not found
+  ```
+
+  It is the same answer as for a name that does not exist, so the client learns
+  nothing about what is being withheld.
+
+Neither says why. Hangar does:
 
 ```bash
 mcp-hangar why
 ```
 
-It lists the refusal with gate `digest_pin`, the reason, and the pinned and the
-observed digest.
+Each time Hangar finds the change, it records a row for `echo` with gate
+`digest_pin`, the reason, and the pinned and the observed digest. That row is
+there even when no call reached Hangar. In the client, `hangar_details` for `demo` names it too:
+
+```text
+"withheld_tools": [{"name": "echo", "reason": "digest_drift", ...}]
+```
 
 The tool would still run. Its inputs are unchanged. Only the description moved —
 and that is enough, because the description is what steers the model.
@@ -192,13 +223,18 @@ and that is enough, because the description is what steers the model.
 ## 5. See the drift, and decide
 
 ```bash
-$ mcp-hangar pin --check
-drift demo.echo
-  pinned:   9dfbdb2b090ed07a9b41c227a9bc9a62332687c7a1f67bda316e044000f9ae0e
-  serving:  279baf56fd196d4cf5548e76cb98f691474b8cd367debdd5a215e1738b5ee71d
+mcp-hangar pin --quiet --check
 ```
 
-Exit code 1, so this belongs in a pre-commit hook or CI:
+```text
+drift demo.echo -- description changed
+  pinned:   9bf3b4b82ce99ab85d3ff2030db166743494f734d2e3046252dc250078646036
+  serving:  820f903b8c1666d32a430e72975e0e7a068a4ccaeff3e565a462a779d215ade4
+```
+
+Each of the two is one digest over the three in the config, and the first line
+names the part that moved. `--quiet` leaves out the log lines of starting the
+server. Exit code 1, so this belongs in a pre-commit hook or CI:
 
 ```yaml
 # .pre-commit-config.yaml
@@ -206,7 +242,7 @@ Exit code 1, so this belongs in a pre-commit hook or CI:
   hooks:
     - id: mcp-hangar-pin-check
       name: MCP tool schemas have not drifted
-      entry: mcp-hangar pin --check
+      entry: mcp-hangar pin --quiet --check
       language: system
       pass_filenames: false
 ```
@@ -215,7 +251,7 @@ If the change is one you wanted — the server was upgraded, the tool genuinely
 improved — adopt it:
 
 ```bash
-mcp-hangar pin --write
+mcp-hangar pin --quiet --write
 ```
 
 That is the whole loop: pinned, refused, reviewed, re-pinned. Nothing here scores
@@ -231,17 +267,23 @@ channel is not just documentation — it is instructions the model follows.
 
 ## Other ways to install
 
+With `pip`, into a Python 3.11+ environment of your choice (or
+`uv pip install mcp-hangar`):
+
 ```bash
-# pip or uv, into a Python 3.11+ environment of your choice
-pip install mcp-hangar     # or: uv pip install mcp-hangar
-mcp-hangar init -y
+pip install mcp-hangar
+```
 
-# guided, with server selection
+`init` without `-y` guides you and lets you pick the servers:
+
+```bash
 mcp-hangar init
+```
 
-# a specific client, or every client it detects
+With `--client` it writes the clients you name:
+
+```bash
 mcp-hangar init -y --client claude-code
-mcp-hangar init -y --client all
 ```
 
 `--client` takes `claude-code`, `claude-code-project`, `cursor`,
@@ -257,8 +299,10 @@ works on every version.
 
 ## Adding more MCP servers
 
+To add the `git` server, for local git operations:
+
 ```bash
-mcp-hangar add git --no-reload        # local git operations
+mcp-hangar add git --no-reload
 ```
 
 `add` writes no `tool_projection.flat`, and on a front door a server without it
@@ -277,7 +321,7 @@ first, so the file loads:
 Then pin it, and name the tools your client should be served:
 
 ```bash
-mcp-hangar pin --config ~/.config/mcp-hangar/config.yaml --write    # pin what you added
+mcp-hangar pin --config ~/.config/mcp-hangar/config.yaml --write
 ```
 
 `pin --write` writes the tools it found under `git`'s `tool_projection.pins`.
@@ -363,9 +407,16 @@ the `"type"` line is optional there.
 
 ## Verify it works
 
+`status` lists your servers, `COLD` until first use:
+
 ```bash
-mcp-hangar status          # your servers (COLD until first use)
-mcp-hangar pin --config ~/.config/mcp-hangar/config.yaml --check   # every pin still matches
+mcp-hangar status
+```
+
+`pin --quiet --check` prints nothing and exits 0 when every pin still matches:
+
+```bash
+mcp-hangar pin --config ~/.config/mcp-hangar/config.yaml --quiet --check
 ```
 
 ## Troubleshooting

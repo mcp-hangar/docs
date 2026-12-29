@@ -7,7 +7,7 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 [![Documentation](https://img.shields.io/badge/docs-mcp--hangar.io-blue)](https://mcp-hangar.io)
 
-The MCP gateway that pins every tool, holds risky calls for approval, and enforces egress policy.
+The MCP gateway that refuses pinned tools when they change, holds the calls you choose for approval, and controls server egress on Kubernetes.
 
 ## Repository Structure
 

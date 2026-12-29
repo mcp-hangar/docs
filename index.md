@@ -46,6 +46,10 @@ export PATH="$HOME/.mcp-hangar/bin:$PATH"   # or open a new shell
 mcp-hangar init -y
 ```
 
+Hangar needs Python 3.11 or later, and `init` needs at least one of `npx`, `uvx`,
+Docker or Podman on your `PATH`; without one it stops. Of the starter servers,
+`fetch` runs on `uvx`, `memory` and `filesystem` on `npx`.
+
 Restart your MCP client and you have fetch and memory MCP servers, pinned. The
 starter bundle's `filesystem` server needs a directory, which `-y` does not ask
 for: add one to the end of its `command` in the config and run

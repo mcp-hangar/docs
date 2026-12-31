@@ -45,7 +45,7 @@
 
 ## Configuration
 
-- [ ] Config file checked with `mcp-hangar config check config.yaml`, which reports keys nothing reads and values the gateway would refuse at boot
+- [ ] Config file checked with `mcp-hangar config check config.yaml`, which reports keys nothing reads and values the gateway would refuse at boot. From 2.44.0 run it with the gateway's environment: an unset `${VAR}` is a refusal
 - [ ] Hot-reload tested via the `add`/`remove` API and via `SIGHUP` (graceful config reload)
 - [ ] Environment-specific configs separated (dev/staging/prod)
 

@@ -250,7 +250,8 @@ printf 'mcp_servers: {}\n' > /tmp/hangar-1.3-cookbook/config.yaml
    exits 1 if any does. Once you have reviewed them, `mcp-hangar pin --write`
    writes the serving digests into the file and keeps the previous one as
    `config.yaml.bak`. It writes every observed digest, so review before you run
-   it.
+   it. From 2.44.0 it writes three digests for each tool, which an older gateway
+   cannot read.
 
 1. Fix malformed tool entries before returning to `block`
 
@@ -321,7 +322,7 @@ configuration reaches it: a configured pin is enforced in its server's
 | `tool_projection.digest_enforcement: audit` | Allow calls and record digest drift during migration |
 | `tool_projection.digest_enforcement: warn` | Allow calls and emit warnings during migration |
 | `tool_projection.digest_enforcement: block` | Reject unapproved digest drift after migration. The default |
-| `tool_projection.pins` | `{tool name: digest}`; the digest is 64 lowercase hex characters |
+| `tool_projection.pins` | `{tool name: digest}`; the digest is 64 lowercase hex characters, or from 2.44.0 a mapping of three |
 | `allow_unverified` | Python API only (`DigestUnknownPolicy`); not a config key |
 | `allow_degraded` | Deprecated alias of `allow_unverified` in the Python API; not a config key |
 

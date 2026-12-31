@@ -35,6 +35,8 @@ flowchart TD
 | `DigestPolicy` | `domain/value_objects/tool_digest.py` | Enforcement level + unknown-tool handling + allowlist |
 | `DigestEnforcement` | `domain/value_objects/tool_digest.py` | Enum: `audit`, `warn`, `block` |
 | `compute_tool_digest()` | `domain/services/digest_computation.py` | Deterministic SHA-256 over canonical JSON |
+| `compute_three_digests()` | `domain/services/digest_computation.py` | The `structure`, `description` and `annotations` digests of a three-digest pin (2.44.0, [ADR-033](../adr/ADR-033-a-pin-tells-a-structural-change-from-a-description-change.md)) |
+| `classify_pin_change()` | `domain/services/pin_change.py` | The class of a change to a tool with a three-digest pin |
 | `DigestValidator` | `domain/services/digest_validator.py` | Validates tools against policy, emits `DigestMismatchEvent` |
 
 `compute_tool_digest()` uses RFC 8785 JSON Canonicalization Scheme (JCS) before

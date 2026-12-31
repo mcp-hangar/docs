@@ -212,7 +212,7 @@ src/mcp_hangar/
 |   +-- queries/      Query handlers (CQRS read side)
 |   +-- sagas/        Long-running processes (recovery; failover deprecated)
 |   +-- event_handlers/ React to domain events
-|   +-- services/     Application services (McpServerService, ValidatorPipeline, MutatorPipeline)
+|   +-- services/     Application services (ValidatorPipeline, MutatorPipeline)
 |   +-- ports/        Port interfaces (ObservabilityPort)
 |
 +-- infrastructure/   External concerns (implements domain contracts)

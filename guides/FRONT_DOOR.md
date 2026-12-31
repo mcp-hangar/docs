@@ -294,8 +294,10 @@ server's other tools are served as before. Before 2.42.0 one such tool kept the
 whole server at its last good refresh, or failed `tools/list` for every caller.
 
 The check holds in every `digest_enforcement` mode, pinned or not, and covers
-the fields a `block` pin strips before serving (`title`, `annotations`,
-`execution`, `icons`, `_meta`). No configuration brings the tool back: fix the
+the fields a `block` pin strips before serving (`title`, `execution`, `icons`,
+`_meta`, and `annotations` unless every such pin has
+[three digests](../reference/configuration.md#digest-pinning)).
+*Since 2.44.0* `annotations` that cannot be hashed fail it too. No configuration brings the tool back: fix the
 definition at the upstream, and the next refresh serves it.
 
 - **Flat front door.** The tool is absent from `tools/list`, and a call of it

@@ -106,7 +106,7 @@ mcp_servers:
           structure: 5a7c572d942884dc60ffffcd8ed79774f785a89a0005cc9bfb569bac5a4213d8
           description: 154d65d3a5b2b5e71b01b1e62a7417b232c56cc2261e14bd1cdd4b8861ac43ac
           annotations: 44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a
-      upstream: stdio:python:3dc5bc5462fa1dd9
+      upstream: stdio:python:3dc5bc5462fa1dd9   # yours differs
       flat: [echo]
 tool_access:
   mode: front_door
@@ -133,6 +133,8 @@ Four settings are doing the work:
   description and annotations. This is what "changed underneath you" is measured
   against. The digests on this page come from 2.44.0; a release with another MCP
   SDK can compute different ones, and before 2.44.0 a pin was a single digest.
+  `upstream` ties the pins to the command they were taken from. Its last part is
+  a hash of the whole command line, paths included, so yours is not the one above.
 - `auth.stdio.principal` — who the caller is. A stdio server is not listening on
   anything, so the process that spawned it (your client, run by you) is the
   trust boundary. Nothing is checked; the declaration is what makes per-caller

@@ -127,7 +127,8 @@ mcp-hangar init --undo
    `auth.stdio.principal` block
 6. Starts each MCP server once to verify it, and **records a digest pin for
    every tool it serves** while it is up, under that server's
-   `tool_projection` with `digest_enforcement: block`. *Since 2.37.0* it also
+   `tool_projection` with `digest_enforcement: block`. *Since 2.44.0* a pin is
+   [three digests](#pin). *Since 2.37.0* it also
    writes `tool_projection.flat` with those tools, the surface the front door
    serves; a server whose test failed gets `flat: []`. A server moved in from a
    client config is written the same way, with every tool the test saw.
@@ -519,12 +520,26 @@ mcp-hangar serve --http --host 0.0.0.0 --port 8000 \
 
 ## pin
 
-Compute the digest of every tool your MCP servers serve, write those digests
-into the configuration, or check the configuration against what the servers
-serve right now.
+Compute the digests of every tool your MCP servers serve, write them into the
+configuration, or check the configuration against what the servers serve right
+now.
 
-A pin is the SHA-256 of a tool's `name`, `description`, `inputSchema` and
-`outputSchema`, canonicalized per RFC 8785. When `digest_enforcement` is `block`
+*Since 2.44.0* `pin` and `init` write a pin as three digests: `structure` (the
+name, `inputSchema` and `outputSchema`), `description` and `annotations`:
+
+```yaml
+demo:
+  echo:
+    annotations: 44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a
+    description: 154d65d3a5b2b5e71b01b1e62a7417b232c56cc2261e14bd1cdd4b8861ac43ac
+    structure: 5a7c572d942884dc60ffffcd8ed79774f785a89a0005cc9bfb569bac5a4213d8
+```
+
+An older release reads such a pin as unreadable and withholds the tool under
+`block`, so upgrade every replica before you write one. A pin written before
+2.44.0 is one SHA-256 of the name, description and both schemas. It keeps
+working, and `--check` compares each pin in its own form; see
+[Digest Pinning](configuration.md#digest-pinning). When `digest_enforcement` is `block`
 (the default), a tool whose digest no longer matches its pin is refused before
 the upstream is asked. What the client sees depends on the tool surface:
 
@@ -549,22 +564,23 @@ changes no parameter is caught.
 ### Synopsis
 
 ```bash
-mcp-hangar pin [OPTIONS]
+mcp-hangar pin [--write | --check | --upgrade] [OPTIONS]
 ```
 
 ### Options
 
 | Option | Short | Type | Default | Description |
 | -------- | ------- | ------ | --------- | ------------- |
-| `--config` | `-c` | PATH | [the shared rule](#default-locations) | Configuration to read (and, with `--write`, to update) |
+| `--config` | `-c` | PATH | [the shared rule](#default-locations) | Configuration to read (and, with `--write` or `--upgrade`, to update) |
 | `--server` | `-s` | TEXT | every server | Only this MCP server. Repeatable |
 | `--write` | - | FLAG | false | Merge the observed digests into `mcp_servers.<id>.tool_projection.pins`, and withhold a tool [flagged at its first pin](#a-tool-flagged-at-its-first-pin). Never into a group |
 | `--check` | - | FLAG | false | Exit 1 when a configured pin disagrees with what the server serves |
+| `--upgrade` | - | FLAG | false | *Since 2.44.0.* [Convert single-digest pins](#convert-single-digest-pins) that still hold to three digests; approve nothing new |
 | `--json` | - | FLAG | false | Machine-readable output |
 | `--log-level` | - | TEXT | INFO | Log level; overrides the config file's `logging.level`. Env: `MCP_LOG_LEVEL` |
 | `--quiet` | `-q` | FLAG | false | Log errors only, and print only digests, drift and failures |
 
-`--write` and `--check` ask different questions; pass one or neither.
+`--write`, `--check` and `--upgrade` ask different questions; pass at most one.
 `pin` reads its own `--config`, then the global one, so `mcp-hangar --config X pin`
 and `mcp-hangar pin --config X` read the same file. Before 2.25.0 `pin` ignored
 the global `--config`
@@ -598,7 +614,58 @@ mcp-hangar pin --check
 
 # In a script
 mcp-hangar pin --check --json
+
+# Convert pins written before 2.44.0
+mcp-hangar pin --upgrade
 ```
+
+For a three-digest pin `--check` names what changed. `pinned` and `serving` are
+then one digest over the three:
+
+```text
+drift demo.echo -- description changed
+  pinned:   9bf3b4b82ce99ab85d3ff2030db166743494f734d2e3046252dc250078646036
+  serving:  820f903b8c1666d32a430e72975e0e7a068a4ccaeff3e565a462a779d215ade4
+```
+
+`--json` lists the same names under `changed`.
+
+### What a write approves
+
+*Since 2.44.0* `--write` prints each pin it replaces or drops as `changed`, also
+under `--quiet`, with the
+[class of the change](configuration.md#classes-of-a-change) and its reason:
+
+```text
+changed demo.echo -- description_cue: approved text unavailable in "description"
+```
+
+A pin that was a single digest has no class, and the line says so. To tell a
+plain rewording from one with a new cue, `--write` needs the approved text, which
+the gateway keeps in its event store once it has served the tool under the pin.
+It reads the SQLite store the configuration names. Without one, as above, a
+changed description is reported as `description_cue`, and the output says why the
+text was not available. `--json` lists the pins under `changed` and that reason
+under `approved_text_unavailable`.
+
+### Convert single-digest pins
+
+*Since 2.44.0* `pin --upgrade` rewrites a single-digest pin as three digests when
+the served tool still matches it and nothing new would be approved. It converts
+the pins of servers, of groups and under `tenant_overrides`. A group's pin has to
+hold for every member that serves the tool, and every member has to answer. Every
+pin it leaves is printed with the reason:
+
+```text
+upgraded demo.echo
+left demo.gone -- the tool is no longer served
+approve one after a review: --write for a server's pin, by hand for the others
+```
+
+It also leaves a pin whose tool serves `annotations`, which a single digest never
+covered, or `outputSchema: {}`, which it does not tell from none. A pin that is
+left keeps its value and its behaviour, and does not change the exit code. `--json`
+answers with `upgraded` and `left`.
 
 ### A tool flagged at its first pin
 
@@ -668,8 +735,9 @@ pinned by an earlier version are not screened after the upgrade.
   as `<config>.bak`, with the configuration file's mode. Bare `mcp-hangar pin`
   prints the same digests if you would rather paste them into a file you
   maintain by hand.
-- Only the all-tenants `tool_projection.pins` block is written and checked. Pins
-  under `tenant_overrides` are left alone.
+- `--write` and `--check` read only the all-tenants `tool_projection.pins`
+  block. Pins under `tenant_overrides` are left alone; only `--upgrade` converts
+  them.
 - `--write` never writes `tool_projection.flat`, the list of tools a front door
   serves. A tool it pins is served there only once you add it to `flat`. On a
   front door `pin` loads the file as the gateway does, so an entry without
@@ -702,7 +770,8 @@ pinned by an earlier version are not screened after the upgrade.
 ## why
 
 Show why calls were refused: the gate, the reason and, for a digest mismatch,
-both digests. It reads the SQLite event store without writing to it, so it works
+both digests and, *since 2.44.0*, the class of the change and whether it was
+refused or served. It reads the SQLite event store without writing to it, so it works
 while a gateway your client started has the store open.
 
 ### Synopsis
@@ -953,7 +1022,10 @@ mcp-hangar config check [PATH]
 ```
 
 Reports every key that Hangar does not read, and every value the boot would
-refuse. A key it does not read is kept and ignored, so the setting simply does
+refuse. *Since 2.44.0* it resolves `${VAR}` as the boot does, so run it with the
+gateway's environment: a variable that is not set and has no default is reported,
+and the command exits 1. In CI, set placeholders of the right kind or write
+`${VAR:-default}`. A key it does not read is kept and ignored, so the setting simply does
 not apply -- which is why a misspelling surfaces as a server that will not
 start, or as authentication that is quietly off, rather than as a configuration
 error.
@@ -965,7 +1037,7 @@ not read here.
 | exit code | meaning |
 | --- | --- |
 | `0` | every key is one Hangar reads and every checked value is accepted |
-| `1` | at least one key is not, or a value the boot refuses |
+| `1` | at least one key is not, a value the boot refuses, or a value 3.0.0 will refuse |
 | `2` | the file is missing, is not YAML, or is not a mapping |
 
 ```console
@@ -989,8 +1061,12 @@ keys of an `mcp_servers.<id>` spec. Not checked: anything deeper.
 *Since 2.28.0, widened in 2.29.0,* values are checked too, by the checks the boot and a reload run
 without starting anything: `pin_recheck_interval_s`, the process-wide sections,
 each server's `max_consecutive_failures`, and the `mcp_servers` section built as
-a reload builds it. A value the loader only warns about and replaces with a
-default is not reported. A refused value is listed under its own heading:
+a reload builds it. While a variable is unset only the key names, `execution`,
+`resource_links` and `http` are checked. A value the loader only warns about and
+replaces with a default is not reported, except in those three sections: *since
+2.44.0* they are checked down to their leaves, and a value 2.x still reads
+despite its type, such as `max_concurrency: "8"`, is listed under
+`2.x reads as before and 3.0.0 refuses`. A refused value is listed under its own heading:
 
 ```console
 $ mcp-hangar config check config.yaml

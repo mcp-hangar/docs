@@ -536,8 +536,32 @@ the separate `DigestEnforcement` levels (`audit`, `warn`, `block`):
 still accepted with a `DeprecationWarning` in v1.4.0, but new configuration
 should use only `allow_unverified`.
 
-Digest computation also normalizes `None`, `{}`, `[]`, and `""` as absent values
-and rejects tool entries with a missing, empty, or non-string `name` field.
+A single digest also normalizes `None`, `{}`, `[]`, and `""` as absent values.
+Tool entries with a missing, empty, or non-string `name` field are rejected.
+
+*Since 2.44.0* a pin can be three digests instead of one, and `mcp-hangar pin`
+and `init` write that form ([ADR-033](../adr/ADR-033-a-pin-tells-a-structural-change-from-a-description-change.md)):
+
+```yaml
+mcp_servers:
+  demo:
+    mode: subprocess
+    command: [python, server.py]
+    tool_projection:
+      pins:
+        echo:
+          structure: 5a7c572d942884dc60ffffcd8ed79774f785a89a0005cc9bfb569bac5a4213d8    # name, inputSchema, outputSchema
+          description: 154d65d3a5b2b5e71b01b1e62a7417b232c56cc2261e14bd1cdd4b8861ac43ac
+          annotations: 44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a  # this one: no annotations
+```
+
+A difference in any of the three is a mismatch. Under `block`, a tool is served
+with its `annotations` when every blocking pin on it has three digests; a
+single-digest pin does not cover them, so they are stripped. A release before
+2.44.0 cannot read the mapping and withholds the tool under `block`: upgrade
+every replica first, and put the single digests back before a rollback. A
+single-digest pin keeps working; [`pin --upgrade`](cli.md#convert-single-digest-pins)
+converts those that still hold.
 
 Since v1.4.0, digest pins are enforced on the live invocation path. Since v2.6.0
 they can be declared for every caller as well as per tenant:
@@ -560,9 +584,10 @@ mcp_servers:
 | Key | Type | Default | Description |
 | ----- | ------ | --------- | ------------- |
 | `tool_projection.digest_enforcement` | `str` | `block` | Per-MCP server mismatch handling: `audit`, `warn`, or `block` |
-| `tool_projection.pins` | `dict[str, str]` | `{}` | Tool name to 64-character lowercase SHA-256 digest pins applied to every caller |
-| `tool_projection.tenant_overrides.<tenant>.pins` | `dict[str, str]` | `{}` | The same, for one tenant; takes precedence over `tool_projection.pins` |
-| `tool_projection.upstream` | `str` | -- | The upstream identity the pins were taken from, as `mcp-hangar pin --write` writes it (2.28.0+). The pins hold only while the server points at that upstream; a different one is a mismatch whatever its tools say |
+| `tool_projection.description_changes` | `str` | `refuse` | `refuse` or `record` (2.44.0+). With `record`, `block` serves a tool with a three-digest pin after a plain description change, and records each mismatch. Under `tenant_overrides.<tenant>` only `refuse` has an effect. Another value refuses the configuration. See [Classes of a change](#classes-of-a-change) |
+| `tool_projection.pins` | `dict[str, str \| dict]` | `{}` | Tool name to its pin, applied to every caller: a 64-character lowercase SHA-256 digest, or a mapping of `structure`, `description` and `annotations` (2.44.0+) |
+| `tool_projection.tenant_overrides.<tenant>.pins` | `dict[str, str \| dict]` | `{}` | The same, for one tenant; takes precedence over `tool_projection.pins` |
+| `tool_projection.upstream` | `str` | -- | The upstream identity the pins were taken from, as `mcp-hangar pin --write` writes it (2.28.0+). The pins hold only while the server points at that upstream; a different one is a mismatch whatever its tools say. *Since 2.44.0* under `block` such a tool is left out of the listings too, not only refused at the call |
 | `tool_projection.new_tools` | `str` | `allow` | `withhold` or `allow` (2.28.0+). With `withhold`, on a scope that has pins, a tool the pins do not admit is withheld and a call of it is refused as withdrawn. A server with no pins has no baseline and withholds nothing. See below |
 | `tool_projection.withdrawn` | `list[str]` | `[]` | Tools withdrawn for every caller. Also accepted under `tenant_overrides.<tenant>`, for that tenant only. *Since 2.43.0* `mcp-hangar pin --write` and `init` add a tool [flagged at its first pin](cli.md#a-tool-flagged-at-its-first-pin); remove the name, and keep the pin, to serve it |
 | `tool_projection.withdrawn_prompts` | `list[str]` | `[]` | Prompts withdrawn, the same way |
@@ -571,7 +596,8 @@ mcp_servers:
 
 Every key here is also accepted on a group's `tool_projection`.
 
-**Pin values.** A pin is the tool's 64-character hex SHA-256. *Since 2.34.2*
+**Pin values.** A pin is the tool's 64-character hex SHA-256, or a mapping of
+three. A mapping with a missing, extra or malformed member is unreadable. *Since 2.34.2*
 uppercase hex and the `sha256:<hex>` spelling are read as the digest they name.
 Any other value is logged at ERROR as `invalid_config_digest_pin` and holds its
 tool as drifted: under `digest_enforcement: block` the tool is withheld until
@@ -622,6 +648,36 @@ v2.6.0 that configuration **refuses to start**, naming the pins it found and the
 auth setting that makes them unmatchable. Use `tool_projection.pins` to pin
 without authentication; it holds every caller, including an anonymous one.
 
+### Classes of a change
+
+*Since 2.44.0* a tool that differs from its three-digest pin gets one class, the
+first of these that applies:
+
+| Class | What changed |
+| --- | --- |
+| `upstream` | The server points at another upstream than the pin names |
+| `structural` | A schema, an annotation that now makes the tool look safer (`readOnlyHint: true`, say), or an annotation whose effect is not known. Also any annotation when the approved ones are not available |
+| `description_cue` | The description or `annotations.title`, with a new cue: text that reads like an instruction to the agent, a path or URL, a reference to other tools, or a request to conceal. Also when the approved text is not available or a text is longer than 16 KiB |
+| `description_plain` | The description or title with no new cue, or an annotation that does not make the tool look safer |
+
+The screen is a heuristic: `description_plain` does not say that a change is
+harmless. The class changes what `block` does only with
+`description_changes: record`, which serves `description_plain` and refuses the
+rest. The strictest scope wins when a group and its member both have a pin. A
+served change is not approved: the next one is compared with the same pin.
+
+The approved text comes from the pin ledger in the event store, recorded the
+first time a replica serves a definition that matches the pin. Without a durable
+event store it is lost at a restart, and until the tool is served unchanged
+again every description change is `description_cue`.
+
+The class is in `DigestMismatchEvent.change`, with the reason and the digests of
+both sides, and `refused` says whether the change was refused.
+[`mcp-hangar why`](cli.md#why) shows them, and the call's span carries
+`hangar.pin.change_class`. The answer to the client names neither. A
+single-digest or unreadable pin gets no class, except `upstream` for a single
+digest whose server moved.
+
 ### Re-checking pins against the upstream
 
 *Since 2.25.0* every READY server that a pin covers -- a `pins` or
@@ -644,7 +700,8 @@ refused (`ToolDigestMismatchError`, gate reason `digest_mismatch`) from the
 next call after the pass that sees it -- at most one interval, plus the time
 the pass takes to list the pinned servers, after the change. The pass logs
 `tool_digest_pin_drift_detected` at warning and publishes one
-`DigestMismatchEvent` when it first sees the drift. Each pass sends one
+`DigestMismatchEvent` when it first sees the drift, *since 2.44.0* also for a pin
+that names another upstream. Each pass sends one
 `tools/list` per pinned server to its upstream, from every replica. Servers
 that are `cold`, starting, degraded or DEAD are not listed and not started;
 a listing that fails keeps the previous catalogue. A re-list refreshes the rest
@@ -782,7 +839,11 @@ execution:
 | `tenant_limits` | `dict[str, dict]` | -- | -- | Per-tenant execution budgets, keyed by tenant id (see below) |
 
 A negative limit, or a `max_response_bytes` that is not a positive integer,
-refuses the config.
+refuses the config. *Since 2.44.0* every problem in `execution`, `resource_links`
+and `http` is reported at once, each with its path, such as
+`execution.tenant_limits.tenant:a.rps`. A limit written in quotes, as a fraction
+or as a boolean is still read, logs `invalid_config_value`, and is refused by
+`HANGAR_CONFIG_STRICT=1`, by `mcp-hangar config check` and from 3.0.0.
 
 ### `tenant_limits`
 
@@ -1721,7 +1782,7 @@ Environment variables override corresponding YAML settings. Variables follow the
 | `MCP_HTTP_PORT` | `8000` | HTTP bind port |
 | `MCP_LOG_LEVEL` | `"INFO"` | Logging level (`DEBUG`, `INFO`, `WARNING`, `ERROR`) |
 | `MCP_JSON_LOGS` | `"false"` | Enable structured JSON logging |
-| `HANGAR_CONFIG_STRICT` | -- | `1`, `true`, `yes` or `on` refuses a config with an unknown key instead of warning. See [Unknown keys](#unknown-keys) |
+| `HANGAR_CONFIG_STRICT` | -- | `1`, `true`, `yes` or `on` refuses a config with an unknown key, or (*since 2.44.0*) a value logged as `invalid_config_value`, instead of warning. See [Unknown keys](#unknown-keys) |
 
 ### Security / Runtime
 

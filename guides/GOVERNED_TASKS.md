@@ -80,9 +80,11 @@ Authorization is fail-closed and runs on **every** public path through a single 
 - **Mutations** (`update_snapshot`, `delete_task`, the terminal transitions) raise `McpError` `INVALID_PARAMS` with the same `"Task not found: <id>"` message. Denial never confirms existence.
 - **Anonymous / system path:** with no identity bound the caller is `TaskOwner(None, None)` -- it can reach only unattributed entries, and can *never* reach a task owned by an attributed tenant.
 
-The interesting half is **supply-chain integrity across the async boundary.** A synchronous call is governed against the tool schema digest the caller authorized. But a task finishes *later* -- and in that gap the tool's schema can drift. So the digest pinned at relay time is **re-verified fail-closed** before any outcome is handed over: `tasks/get` calls `_verify_pinned_digest` before it fetches or inlines a payload. It guarded `tasks/result` until SEP-2663 removed that method; the check moved with the payload rather than retiring alongside it, because `tasks/get` is now the only path by which a result reaches a caller. If the tool's current digest no longer matches the pin -- or the current schema cannot be verified at all -- the task is **failed**, a `DigestMismatchInTask` event is emitted, and an `McpError` is raised.
+The interesting half is **supply-chain integrity across the async boundary.** A synchronous call is governed against the tool schema digest the caller authorized. But a task finishes *later* -- and in that gap the tool's schema can drift. So the digest pinned at relay time is **re-verified fail-closed** before any outcome is handed over: `tasks/get` calls `_verify_pinned_digest` before it fetches or inlines a payload. It guarded `tasks/result` until SEP-2663 removed that method; the check moved with the payload rather than retiring alongside it, because `tasks/get` is now the only path by which a result reaches a caller. If the tool's current digest no longer matches the pin, a `DigestMismatchInTask` event is emitted, and under `digest_enforcement: block` the task is **failed** and an `McpError` is raised. A schema that cannot be verified at all fails the task in every mode.
 
-This is the ADR-008 "zombie" closed for the async case: a task can never complete against a tool contract the caller did not authorize. Digest drift *fails the task*; it does not merely refuse the result and leave a permanently-unavailable handle hanging.
+*Since 2.44.0* the result follows the scope that holds the pin, as a call does: under `warn` and `audit`, and for a plain description change under [`description_changes: record`](../reference/configuration.md#classes-of-a-change), it is handed out and the event has `refused: false`. The mode is the one set when the result is read. A task is held to every pin of its call, a group's included. Before, any drift failed the task in every mode.
+
+This is the ADR-008 "zombie" closed for the async case: under `block`, a task can never complete against a tool contract the caller did not authorize. Digest drift there *fails the task*; it does not merely refuse the result and leave a permanently-unavailable handle hanging.
 
 ## The `Task*` audit chain
 
@@ -95,7 +97,7 @@ This is the ADR-008 "zombie" closed for the async case: a task can never complet
 | `TaskCancelled` | A `tasks/cancel` is confirmed by the upstream -- deduplicated. |
 | `TaskFailed` | The task is failed closed: digest drift, consent denial, or an evicted-but-still-live binding (`TaskFailed('evicted')`). |
 | `TaskConsentDecided` | A mid-flight consent decision resolves -- granted or denied -- carrying the `input_key` and the `principal_id` that was prompted. |
-| `DigestMismatchInTask` | Pinned-digest re-verification finds drift (paired with the `TaskFailed`). |
+| `DigestMismatchInTask` | Pinned-digest re-verification finds drift. `refused` says whether the task was failed, and then a `TaskFailed` goes with it. |
 
 The full lifecycle of any relayed task is reconstructable from the event stream. This is the forensic non-repudiation the product thesis already sold for synchronous calls -- now extended to cover the async call-shape that was the last one left dark. (ADR-014 Decision 3 names `TaskInputRequired` in the lifecycle set as well; nothing emits it; the emitted provenance is the six events above.)
 

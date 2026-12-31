@@ -29,7 +29,9 @@ deliver a `tenant_id`; without an authenticated tenant identity, a per-tenant
 pin can never apply.
 
 The new surface is `tool_projection.tenant_overrides.<tenant>.pins`: a map of
-tool name to a 64-character lowercase hex SHA-256 digest. We start enforcement
+tool name to a 64-character lowercase hex SHA-256 digest. From 2.44.0 the value
+can also be [three digests](../reference/configuration.md#digest-pinning); this
+recipe uses the single form, which every release reads. We start enforcement
 in `audit` so the call passes while we capture the observed digest.
 
 The `role_assignments` entry is what lets the tenants call anything at all: a
@@ -134,10 +136,10 @@ recipe is about pins.
    the log line does not print them, so the log tells you *that* the pin is
    wrong, not what to replace it with. The value to pin is the canonical digest
    of the tool's current schema (RFC 8785 JCS + SHA-256, with `None`, `{}`, `[]`,
-   and `""` treated as absent). `mcp-hangar pin --config <file>` prints it for
-   every tool the configured servers serve (it does not read per-tenant pins,
-   so it reports the digest without comparing it). Or hash the tool entry
-   yourself with the same canonicalization Hangar uses:
+   and `""` treated as absent). Hash the tool entry with the same canonicalization
+   Hangar uses. `mcp-hangar pin --config <file>` prints the three-digest form
+   from 2.44.0, which you can paste as the pin instead once every replica runs
+   2.44.0 (it does not read per-tenant pins, so it compares nothing):
 
    ```bash
    python - <<'PY'
@@ -308,7 +310,7 @@ gives you strict per-tenant integrity with zero guesswork.
 | Key | Type | Default | Description |
 | ----- | ------ | --------- | ------------- |
 | `tool_projection.digest_enforcement` | string | `block` | Per-MCP server mismatch handling: `audit`, `warn`, or `block` |
-| `tool_projection.tenant_overrides.<tenant>.pins` | dict[str, str] | `{}` | Tool name to 64-char lowercase hex SHA-256 pin, applied only to that tenant |
+| `tool_projection.tenant_overrides.<tenant>.pins` | dict | `{}` | Tool name to its pin, a 64-char lowercase hex SHA-256 or a mapping of three (2.44.0+), applied only to that tenant |
 | `tool_projection.tenant_overrides.<tenant>.withdrawn` | list | `[]` | Tools withdrawn for one tenant |
 | `tool_projection.withdrawn` | list | `[]` | Tools withdrawn for all tenants |
 | `auth.oidc.tenant_claim` | string | `tenant_id` | JWT claim mapped to `CallerIdentity.tenant_id` |

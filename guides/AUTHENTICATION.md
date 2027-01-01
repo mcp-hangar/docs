@@ -353,10 +353,11 @@ failed with a `500`.
 For multi-tenant deployments, use tenant-scoped roles:
 
 ```yaml
-role_assignments:
-  - principal: "group:team-alpha"
-    role: developer
-    scope: "tenant:alpha"
+auth:
+  role_assignments:
+    - principal: "group:team-alpha"
+      role: developer
+      scope: "tenant:alpha"
 ```
 
 With more than one OIDC issuer, bind each to its tenants with `allowed_tenants`
@@ -434,33 +435,38 @@ and the authenticator's own failure lines at their usual levels.
 
 ### Configuration Schema
 
+The values below are the defaults, except in the places a comment marks as an
+example. From the first release after 2.44.0 an unknown key or a value of the
+wrong type under `auth` refuses the configuration: see
+[What `auth` refuses](../reference/configuration.md#what-auth-refuses).
+
 ```yaml
 auth:
-  enabled: bool          # Master switch (default: false)
-  allow_anonymous: bool  # Allow unauthenticated requests (default: false)
+  enabled: false           # Master switch
+  allow_anonymous: false   # Allow unauthenticated requests
 
   api_key:
-    enabled: bool        # Enable API key auth (default: true when auth enabled)
-    header_name: str     # Header name (default: X-API-Key)
+    enabled: true          # API key auth, once auth is enabled
+    header_name: X-API-Key
 
   oidc:
-    enabled: bool        # Enable OIDC/JWT auth (default: false)
-    issuer: str          # OIDC issuer URL
-    audience: str        # Expected audience claim
-    jwks_uri: str        # JWKS endpoint (auto-discovered if not set)
-    resource_uri: str    # Public resource URI; also enforced as JWT aud when set
-    subject_claim: str   # JWT claim for subject (default: sub)
-    groups_claim: str    # JWT claim for groups (default: groups)
-    tenant_claim: str    # JWT claim for tenant (default: tenant_id)
-    issuers: []          # Multi-issuer trust entries; overrides top-level issuer
-                         # each entry may set allowed_tenants: [str, ...]
+    enabled: false                                     # OIDC/JWT auth
+    issuer: https://auth.example.com                   # Example. OIDC issuer URL
+    audience: mcp-hangar                               # Example. Expected audience claim
+    jwks_uri: https://auth.example.com/jwks            # Example. Auto-discovered if not set
+    resource_uri: https://hangar.example.com           # Example. Public resource URI; also enforced as JWT aud when set
+    subject_claim: sub                                 # JWT claim for subject
+    groups_claim: groups                               # JWT claim for groups
+    tenant_claim: tenant_id                            # JWT claim for tenant
+    issuers: []            # Multi-issuer trust entries; overrides top-level issuer
+                           # each entry may set allowed_tenants, a list of tenant ids
 
   opa:
-    enabled: bool        # Enable OPA policy engine (default: false)
-    url: str             # OPA server URL (default: http://localhost:8181)
-    policy_path: str     # Policy decision path (default: v1/data/mcp/authz/allow)
-    timeout: float       # Request timeout in seconds (default: 5.0)
-    require_both: bool   # RBAC and OPA must both allow (default: false)
+    enabled: false                     # OPA policy engine
+    url: http://localhost:8181         # OPA server URL
+    policy_path: v1/data/mcp/authz/allow
+    timeout: 5.0                       # Seconds. Written here, not taken from ${VAR}
+    require_both: false                # RBAC and OPA must both allow
 
-  role_assignments: []   # Static role assignments, reconciled at boot
+  role_assignments: []     # Static role assignments, reconciled at boot
 ```

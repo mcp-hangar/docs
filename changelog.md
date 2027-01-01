@@ -1,5 +1,18 @@
 # Changelog
 
+## [1.2.90](https://github.com/mcp-hangar/docs/compare/v1.2.89...v1.2.90) (2027-01-01)
+
+
+### Changed
+
+* **guides:** bring over upgrade notes for the latest release ([2f24379](https://github.com/mcp-hangar/docs/commit/2f243795187ede5d945518cef9d38cd95ec6b1b8))
+* **guides:** make the quickstart run as pasted, in zsh and for cursor ([db1ca50](https://github.com/mcp-hangar/docs/commit/db1ca50657b77c56cecc446437e7c99ca6adb96e))
+* **reference:** describe three-digest pins and the other 2.44.0 changes ([6a02e7e](https://github.com/mcp-hangar/docs/commit/6a02e7e436d19dad880f235141f5e56e7a3110b0))
+* **reference:** regenerate the conformance pass table from core's run on main ([8308cdd](https://github.com/mcp-hangar/docs/commit/8308cddd8e472ac998e253e8f70044cd14fa1cdf))
+* **reference:** regenerate the conformance pass table from core's run on main ([036a185](https://github.com/mcp-hangar/docs/commit/036a18545ab4f666770412752f89626976312071))
+* **reference:** regenerate the released-artifacts matrix from GHCR ([f8bc891](https://github.com/mcp-hangar/docs/commit/f8bc8918f658ae92f1a777128daadd63a6b41d6c))
+* **repo:** use the approved product description ([2e57653](https://github.com/mcp-hangar/docs/commit/2e57653edbe56ce5cd6a8456df42dcb70c1818fe))
+
 ## [1.2.89](https://github.com/mcp-hangar/docs/compare/v1.2.88...v1.2.89) (2026-12-29)
 
 
